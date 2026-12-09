@@ -1,0 +1,145 @@
+package library
+
+import (
+    "crypto/tls"
+    "encoding/base64"
+    "errors"
+    "mime"
+    "net/smtp"
+    "strings"
+)
+
+// SMTPConfigured 判断发信服务是否已配置(至少填了 host)
+func SMTPConfigured(conf map[string]string) bool {
+    return strings.TrimSpace(conf["smtp.host"]) != ""
+}
+
+type smtpConfig struct {
+    host     string
+    port     string
+    user     string
+    pass     string
+    from     string
+    fromName string
+    secure   bool
+}
+
+func smtpFromConf(conf map[string]string) smtpConfig {
+    port := strings.TrimSpace(conf["smtp.port"])
+    if port == "" {
+        port = "465"
+    }
+    from := strings.TrimSpace(conf["smtp.from"])
+    if from == "" {
+        from = strings.TrimSpace(conf["smtp.user"])
+    }
+    secure := conf["smtp.secure"] == "1" || strings.EqualFold(conf["smtp.secure"], "true")
+    return smtpConfig{
+        host:     strings.TrimSpace(conf["smtp.host"]),
+        port:     port,
+        user:     strings.TrimSpace(conf["smtp.user"]),
+        pass:     conf["smtp.password"],
+        from:     from,
+        fromName: strings.TrimSpace(conf["smtp.fromname"]),
+        secure:   secure,
+    }
+}
+
+// isASCII 判断字符串是否全为 ASCII(用于决定是否对主题做 MIME 编码)
+func isASCII(s string) bool {
+    for _, r := range s {
+        if r > 127 {
+            return false
+        }
+    }
+    return true
+}
+
+// buildMessage 组装一封纯文本 UTF-8 邮件(正文 base64,主题按需编码)
+func buildMessage(cfg smtpConfig, to, subject, body string) string {
+    fromHeader := cfg.from
+    if cfg.fromName != "" {
+        fromHeader = mime.BEncoding.Encode("UTF-8", cfg.fromName) + " <" + cfg.from + ">"
+    }
+    subjectHeader := subject
+    if !isASCII(subject) {
+        subjectHeader = mime.BEncoding.Encode("UTF-8", subject)
+    }
+    var b strings.Builder
+    b.WriteString("From: " + fromHeader + "\r\n")
+    b.WriteString("To: " + to + "\r\n")
+    b.WriteString("Subject: " + subjectHeader + "\r\n")
+    b.WriteString("MIME-Version: 1.0\r\n")
+    b.WriteString("Content-Type: text/plain; charset=\"UTF-8\"\r\n")
+    b.WriteString("Content-Transfer-Encoding: base64\r\n")
+    b.WriteString("\r\n")
+    b.WriteString(base64.StdEncoding.EncodeToString([]byte(body)))
+    b.WriteString("\r\n")
+    return b.String()
+}
+
+// sendMail 发送一封邮件,支持隐式 TLS(465)与 STARTTLS(587)
+func sendMail(cfg smtpConfig, to, subject, body string) error {
+    if cfg.host == "" {
+        return errors.New("邮件服务未配置")
+    }
+    addr := cfg.host + ":" + cfg.port
+    var auth smtp.Auth
+    if cfg.user != "" {
+        auth = smtp.PlainAuth("", cfg.user, cfg.pass, cfg.host)
+    }
+    msg := []byte(buildMessage(cfg, to, subject, body))
+
+    if cfg.secure {
+        // 隐式 TLS(常见于 465 端口)
+        conn, err := tls.Dial("tcp", addr, &tls.Config{ServerName: cfg.host})
+        if err != nil {
+            return err
+        }
+        defer conn.Close()
+        client, err := smtp.NewClient(conn, cfg.host)
+        if err != nil {
+            return err
+        }
+        if auth != nil {
+            if err := client.Auth(auth); err != nil {
+                return err
+            }
+        }
+        if err := client.Mail(cfg.from); err != nil {
+            return err
+        }
+        if err := client.Rcpt(to); err != nil {
+            return err
+        }
+        w, err := client.Data()
+        if err != nil {
+            return err
+        }
+        if _, err := w.Write(msg); err != nil {
+            return err
+        }
+        if err := w.Close(); err != nil {
+            return err
+        }
+        return client.Quit()
+    }
+
+    // 明文 + STARTTLS(smtp.SendMail 在服务器支持时自动升级)
+    return smtp.SendMail(addr, auth, cfg.from, []string{to}, msg)
+}
+
+// SendVerificationCode 发送注册验证码邮件
+func SendVerificationCode(conf map[string]string, to, code string) error {
+    if !SMTPConfigured(conf) {
+        return errors.New("邮件服务未配置")
+    }
+    siteName := strings.TrimSpace(conf["sitename"])
+    if siteName == "" {
+        siteName = "100ACG"
+    }
+    subject := siteName + " 注册验证码"
+    body := "您好!\r\n\r\n您正在注册 " + siteName +
+        ",验证码为:" + code + "\r\n\r\n验证码 10 分钟内有效,请勿泄露给他人。\r\n\r\n如果不是您本人操作,请忽略本邮件。\r\n"
+    return sendMail(smtpFromConf(conf), to, subject, body)
+}

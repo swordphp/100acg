@@ -5,7 +5,10 @@ import 'element-plus/dist/index.css'
 import router from './router'
 import i18n from './i18n'
 import App from './App.vue'
+import { initTheme } from './theme'
 import '@/styles/reader.css'
+
+initTheme()
 
 const app = createApp(App)
 app.use(createPinia())

@@ -51,11 +51,15 @@ func AdminRouter(router *gin.Engine) {
 
         //用户
         api.GET("/users", CUsers.Users)
+        api.POST("/user/role", CAdminApi.UserRole)
+        api.POST("/user/remove", CAdminApi.UserRemove)
 
         //设置
         api.GET("/settings", CSetting.Settings)
         api.GET("/siteconfig", CSetting.SiteConfigGet)
         api.POST("/siteconfig", CSetting.SiteConfigSave)
+        api.GET("/sysconfig", CSetting.SysConfigGet)
+        api.POST("/sysconfig", CSetting.SysConfigSave)
         api.GET("/setting", CAdminApi.GetSettingInfo)
         api.POST("/setting/add", CAdminApi.SettingAdd)
         api.POST("/setting/save", CAdminApi.SettingSave)

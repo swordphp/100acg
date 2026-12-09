@@ -38,10 +38,10 @@ export default {
     tagTitle: 'Tag: {name}',
     albumOf: 'Album: ',
     articleCount: '{n} articles',
-    poweredBy: 'Powered by HappyBlog',
+    poweredBy: 'Powered by 100ACG',
   },
   install: {
-    title: 'HappyBlog Setup',
+    title: '100ACG Setup',
     intro: 'Fill in the details below to initialize. No restart needed.',
     siteSection: 'Site Info',
     siteName: 'Site name',
@@ -73,7 +73,7 @@ export default {
     failed: 'Install failed',
   },
   login: {
-    title: 'HappyBlog Admin',
+    title: '100ACG Admin',
     email: 'Email',
     password: 'Password',
     submit: 'Sign in',

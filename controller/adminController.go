@@ -1,8 +1,6 @@
 package controller
 
 import (
-    "crypto/md5"
-    "fmt"
     "strconv"
 
     "github.com/gin-contrib/sessions"
@@ -33,8 +31,8 @@ func (ctrl controller) GetCacheUinfo(c *gin.Context) (userInfo User) {
 }
 
 /**
- * Login 处理管理员登录,密码为 md5(明文 + salt)。
- * 成功后写入会话并返回用户信息。
+ * Login 处理登录,密码为 md5(明文 + salt)。
+ * 成功后写入会话并返回用户信息(含 role)。
  */
 func (ctrl AdminController) Login(c *gin.Context) {
     var form struct {
@@ -42,18 +40,11 @@ func (ctrl AdminController) Login(c *gin.Context) {
         Password string `json:"password" form:"password"`
     }
     _ = c.ShouldBind(&form)
-
-    saltPassword := fmt.Sprintf("%x", md5.Sum([]byte(form.Password+webConf["salt"])))
-    userInfo, err := new(User).GetUserInfo(form.Email)
-    if err != nil || userInfo.Id == 0 || userInfo.AccountPassword != saltPassword {
-        respFail(c, errCodeParam, "邮箱或密码错误")
+    userInfo, err := performLogin(c, form.Email, form.Password)
+    if err != nil {
+        respFail(c, errCodeParam, err.Error())
         return
     }
-
-    session := sessions.Default(c)
-    session.Set("UserId", userInfo.Id)
-    _ = session.Save()
-    middleware.UserInfoCache.Set("userInfo"+strconv.Itoa(userInfo.Id), userInfo, 0)
     respOK(c, userInfo)
 }
 

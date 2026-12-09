@@ -81,6 +81,9 @@ func Connect(webConf map[string]string) error {
     //自动建表(对 sqlite 首次运行尤其有用;对已存在的表只补缺失列,不破坏数据)
     autoMigrate(db)
 
+    //兼容旧库:早期用户没有 role 字段,统一视为管理员
+    (User{}).MigrateRoles()
+
     //首次运行(无任何用户)时,按配置创建一个默认管理员,方便开箱即用
     SeedAdmin(webConf)
 
@@ -113,6 +116,7 @@ func SeedAdmin(webConf map[string]string) {
         AccountEmail:    email,
         AccountPassword: saltPassword,
         NickName:        nick,
+        Role:            "admin",
         LastLogin:       time.Now(),
         EmailVerify:     1,
     })
@@ -226,6 +230,7 @@ func autoMigrate(db *gorm.DB) {
         &Album{},
         &Tags{},
         &Setting{},
+        &Comment{},
         &RelationArticleAlbums{},
         &RelationArticleTags{},
     )

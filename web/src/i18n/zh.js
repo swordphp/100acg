@@ -38,10 +38,10 @@ export default {
     tagTitle: '标签:{name}',
     albumOf: '专辑:',
     articleCount: '{n} 篇文章',
-    poweredBy: 'Powered by HappyBlog',
+    poweredBy: 'Powered by 100ACG',
   },
   install: {
-    title: 'HappyBlog 安装向导',
+    title: '100ACG 安装向导',
     intro: '填写以下信息完成初始化,无需重启即可使用。',
     siteSection: '站点信息',
     siteName: '站点名称',
@@ -73,7 +73,7 @@ export default {
     failed: '安装失败',
   },
   login: {
-    title: 'HappyBlog 管理后台',
+    title: '100ACG 管理后台',
     email: '邮箱',
     password: '密码',
     submit: '登录',

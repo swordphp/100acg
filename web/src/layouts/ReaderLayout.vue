@@ -1,47 +1,70 @@
 <script setup>
 import { onMounted, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useSiteStore } from '@/stores/site'
+import { useAuthStore } from '@/stores/auth'
 import LangSwitch from '@/components/LangSwitch.vue'
+import ThemeSwitch from '@/components/ThemeSwitch.vue'
 
 const site = useSiteStore()
-onMounted(() => site.load())
+const auth = useAuthStore()
+const router = useRouter()
 
-// 允许后台填完整 URL,或只填 GitHub 账号(自动补全为 github.com/账号)
+onMounted(async () => {
+  site.load()
+  if (!auth.checked) await auth.fetchMe()
+})
+
 const githubUrl = computed(() => {
   const v = (site.github || '').trim()
   if (!v) return ''
   return /^https?:\/\//i.test(v) ? v : `https://github.com/${v.replace(/^@/, '')}`
 })
+
+async function onLogout() {
+  await auth.logout()
+  router.push({ name: 'home' })
+}
 </script>
 
 <template>
   <div class="reader-layout">
     <header class="site-header">
-      <div class="container">
-        <router-link class="title" to="/">{{ site.sitename }}</router-link>
-        <div v-if="site.sitedesc" class="desc">{{ site.sitedesc }}</div>
+      <div class="container bar">
+        <router-link class="brand" to="/">{{ site.sitename }}</router-link>
         <nav class="site-nav">
-          <router-link to="/">{{ $t('nav.home') }}</router-link>
-          <router-link to="/albums">{{ $t('nav.albums') }}</router-link>
-          <a href="/api/rss" target="_blank" rel="noopener">{{ $t('nav.rss') }}</a>
-          <a v-if="githubUrl" :href="githubUrl" target="_blank" rel="noopener" class="gh-link" aria-label="GitHub">GitHub</a>
-          <LangSwitch class="nav-lang" />
+          <router-link to="/">首页</router-link>
+          <router-link to="/albums">相册</router-link>
+          <router-link to="/about">关于</router-link>
+          <a v-if="githubUrl" :href="githubUrl" target="_blank" rel="noopener">GitHub</a>
         </nav>
+        <div class="nav-right">
+          <ThemeSwitch />
+          <LangSwitch />
+          <template v-if="auth.isLoggedIn()">
+            <router-link v-if="auth.isAdmin()" to="/admin" class="nav-plain">后台</router-link>
+            <router-link to="/member" class="nav-plain">{{ auth.user && auth.user.nickName || '我的空间' }}</router-link>
+            <button class="btn small ghost" @click="onLogout">退出</button>
+          </template>
+          <template v-else>
+            <router-link to="/login" class="nav-plain">登录</router-link>
+            <router-link to="/register" class="btn small primary">加入我们</router-link>
+          </template>
+        </div>
       </div>
     </header>
 
     <main class="main">
-      <div class="container">
-        <router-view />
-      </div>
+      <div class="container"><router-view /></div>
     </main>
 
     <footer class="site-footer">
-      {{ $t('reader.poweredBy') }} · <a href="/api/rss">RSS</a>
+      {{ site.sitename }} · 动漫社团 · <a href="/api/rss">RSS</a>
     </footer>
   </div>
 </template>
 
 <style scoped>
-.nav-lang { margin-left: auto; }
+.nav-plain { color: var(--fg-soft); font-weight: 600; font-size: 14px; }
+.nav-plain:hover { color: var(--accent); text-decoration: none; }
 </style>

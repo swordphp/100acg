@@ -41,6 +41,28 @@ export const api = {
   pubTagArticles: (id) => call(http.get(`/api/tag/${id}/articles`)),
   pubAlbums: (page = 1) => call(http.get(`/api/albums/${page}`)),
   pubAlbum: (id) => call(http.get(`/api/album/${id}`)),
+  pubComments: (articleId) => call(http.get(`/api/comments/article/${articleId}`)),
+
+  // ---- 认证(读者 / 成员 / 管理员共用) ----
+  authLogin: (email, password) => call(http.post('/api/auth/login', form({ email, password }))),
+  authLogout: () => call(http.post('/api/auth/logout')),
+  authMe: () => call(http.get('/api/auth/me')),
+  authSendCode: (email) => call(http.post('/api/auth/send-code', form({ email }))),
+  authRegister: (data) => call(http.post('/api/auth/register', form(data))),
+  authProfile: (data) => call(http.post('/api/auth/profile', form(data))),
+  authPassword: (data) => call(http.post('/api/auth/password', form(data))),
+
+  // ---- 成员:我的文章 / 评论 ----
+  memberArticles: () => call(http.get('/api/member/articles')),
+  memberArticleEdit: (id) => call(http.get(`/api/member/article/edit/${id}`)),
+  memberArticleSave: (data) => call(http.post('/api/member/article/save', form(data))),
+  memberArticleRemove: (id) => call(http.post('/api/member/article/remove', form({ id }))),
+  memberTags: () => call(http.get('/api/member/tags')),
+  addComment: (articleId, content) => call(http.post('/api/member/comment/add', form({ articleId, content }))),
+  removeComment: (id) => call(http.post('/api/member/comment/remove', form({ id }))),
+
+  // ---- 七牛直传票据 ----
+  uploadToken: () => call(http.get('/api/upload/token')),
 
   // ---- 管理端:会话 ----
   login: (email, password) => call(http.post('/admin/api/login', form({ email, password }))),
@@ -65,15 +87,19 @@ export const api = {
 
   // ---- 管理端:用户 / 设置 ----
   adminUsers: () => call(http.get('/admin/api/users')),
+  adminUserRole: (id, role) => call(http.post('/admin/api/user/role', form({ id, role }))),
+  adminUserRemove: (id) => call(http.post('/admin/api/user/remove', form({ id }))),
   adminSiteConfig: () => call(http.get('/admin/api/siteconfig')),
   adminSiteConfigSave: (data) => call(http.post('/admin/api/siteconfig', form(data))),
+  adminSysConfig: () => call(http.get('/admin/api/sysconfig')),
+  adminSysConfigSave: (data) => call(http.post('/admin/api/sysconfig', form(data))),
   adminSettings: () => call(http.get('/admin/api/settings')),
   adminSetting: (id) => call(http.get('/admin/api/setting', { params: { id } })),
   adminSettingAdd: (data) => call(http.post('/admin/api/setting/add', form(data))),
   adminSettingSave: (data) => call(http.post('/admin/api/setting/save', form(data))),
   adminSettingRemove: (id) => call(http.post('/admin/api/setting/remove', form({ id }))),
 
-  // ---- 上传(返回图片可访问 URL) ----
+  // ---- 上传(后端转发,兜底) ----
   async upload(file, filename) {
     const fd = new FormData()
     fd.append('file', file)

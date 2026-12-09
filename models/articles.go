@@ -208,3 +208,21 @@ func (model Article) RemoveRow(id int)(affectRows int64) {
     }
     return db.RowsAffected
 }
+
+/**
+ * 获取某个作者的全部文章(成员中心的「我的文章」),按更新时间倒序
+ *
+ * param: int authorId
+ * return: []Article
+ * return: error
+ */
+func (Article) GetArticlesByAuthor(authorId int) (rows []Article, err error) {
+    err = ConnInstance.Preload("AuthorInfo").
+        Where("authorId = ?", authorId).
+        Order("updateTime DESC").
+        Find(&rows).Error
+    if err != nil {
+        Logf("get articles by author err", "%v", err)
+    }
+    return
+}
