@@ -57,7 +57,13 @@ func Connect(webConf map[string]string) error {
         if dbPath == "" {
             dbPath = "./happyblog.db"
         }
-        db, err = gorm.Open(sqlite.Open(dbPath), gormCfg)
+        //开启 WAL + NORMAL 同步,机械盘/小内存下读写更稳、并发更好
+        sep := "?"
+        if strings.Contains(dbPath, "?") {
+            sep = "&"
+        }
+        dsn := dbPath + sep + "_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)"
+        db, err = gorm.Open(sqlite.Open(dsn), gormCfg)
     }
 
     if err != nil {

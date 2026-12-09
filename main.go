@@ -23,6 +23,8 @@ func main() {
     }
 
     r := gin.Default()
+    // 部署在 frp 反向代理后面,不信任任何代理头,避免伪造客户端 IP
+    _ = r.SetTrustedProxies(nil)
 
     router.StaticRouter(r)        //读者上传的文件(本地磁盘 ./assets)
     router.InstallRouter(r)       //安装向导接口(未安装也可用)
@@ -30,10 +32,15 @@ func main() {
     router.ApiRouter(r)           //读者端公开接口 /api
     router.SpaRouter(r, distFS)   //前端 SPA(读者端+管理端),放在最后兜底
 
-    //监听端口:默认 8888;PaaS(Railway/Render/Fly 等)会注入 PORT 环境变量
-    addr := ":8888"
-    if p := os.Getenv("PORT"); p != "" {
-        addr = ":" + p
+    //监听地址:端口默认 8888,可用 PORT 覆盖;设置 HOST 可只绑定指定网卡(如 127.0.0.1)
+    port := os.Getenv("PORT")
+    if port == "" {
+        port = "8888"
+    }
+    host := os.Getenv("HOST")
+    addr := ":" + port
+    if host != "" {
+        addr = host + ":" + port
     }
     r.Run(addr)
 }
