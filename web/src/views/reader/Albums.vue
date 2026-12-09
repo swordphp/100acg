@@ -17,15 +17,19 @@ onMounted(async () => {
 </script>
 
 <template>
-  <router-link to="/" class="back-link">{{ $t('reader.backHome') }}</router-link>
-  <h2 style="margin:6px 0 18px">{{ $t('nav.albums') }}</h2>
+  <router-link to="/" class="back-link">« 返回首页</router-link>
+  <div class="section-head" style="margin-top:6px">
+    <h2>相册</h2>
+  </div>
 
-  <div v-if="loading" class="empty">{{ $t('common.loading') }}</div>
+  <div v-if="loading" class="empty">加载中…</div>
   <template v-else>
-    <router-link v-for="al in albums" :key="al.id" class="post-card" :to="`/album/${al.id}`">
-      <h2>{{ al.albumName }}</h2>
-      <div class="post-meta">{{ $t('reader.articleCount', { n: al.articleTotal }) }}</div>
-    </router-link>
-    <p v-if="!albums.length" class="empty">{{ $t('reader.noAlbums') }}</p>
+    <div class="album-grid">
+      <router-link v-for="al in albums" :key="al.id" class="album-card" :to="`/album/${al.id}`">
+        <h3>{{ al.albumName }}</h3>
+        <div class="muted">{{ al.articleTotal }} 篇作品</div>
+      </router-link>
+    </div>
+    <p v-if="!albums.length" class="empty">还没有公开的相册。</p>
   </template>
 </template>

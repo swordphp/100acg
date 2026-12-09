@@ -24,6 +24,7 @@ func (PublicApi) SiteInfo(c *gin.Context) {
         "sitedesc": webConf["sitedesc"],
         "siteurl":  webConf["siteurl"],
         "github":   github,
+        "about":    webConf["about"],
     })
 }
 
@@ -50,7 +51,7 @@ func (PublicApi) TagArticles(c *gin.Context) {
     }
     articleIds := new(RelationArticleTags).GetArticleIdsByTagId(tagId)
     articles, _ := new(Article).GetPublishedArticlesByIds(articleIds)
-    respOK(c, articles)
+    respOK(c, scrubArticleAuthors(articles))
 }
 
 /**
@@ -81,5 +82,5 @@ func (PublicApi) AlbumInfo(c *gin.Context) {
     }
     articleIds := new(RelationArticleAlbums).GetArticleIdsByAlbumId(albumId)
     articles, _ := new(Article).GetPublishedArticlesByIds(articleIds)
-    respOK(c, gin.H{"album": album, "articles": articles})
+    respOK(c, gin.H{"album": album, "articles": scrubArticleAuthors(articles)})
 }

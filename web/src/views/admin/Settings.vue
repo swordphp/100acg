@@ -15,6 +15,18 @@ const form = reactive({ id: 0, ConfigGroup: '', ConfigName: '', ConfigValue: '',
 const siteForm = reactive({ sitename: '', sitedesc: '', siteurl: '', github: '', githubshow: 0 })
 const siteSaving = ref(false)
 
+// 系统配置:存储 / 七牛 / 邮件 / 关于
+const zones = ['ZoneHuadong', 'ZoneHuabei', 'ZoneHuanan', 'ZoneBeimei', 'ZoneXinjiapo']
+const sysForm = reactive({
+  storageDriver: 'local',
+  fileviewurlpre: '',
+  about: '',
+  qiniu: { bucket: '', ak: '', sk: '', zone: 'ZoneHuanan', https: '1', usecdndomain: '0', pathto: '' },
+  smtp: { host: '', port: '465', user: '', password: '', from: '', fromname: '100ACG', secure: '1' },
+})
+const sysFlags = reactive({ skSet: false, passSet: false })
+const sysSaving = ref(false)
+
 async function loadSite() {
   try {
     const d = await api.adminSiteConfig()
@@ -36,6 +48,68 @@ async function saveSite() {
     ElMessage.error(e.message || t('common.saveFailed'))
   } finally {
     siteSaving.value = false
+  }
+}
+
+async function loadSys() {
+  try {
+    const d = await api.adminSysConfig()
+    if (!d) return
+    sysForm.storageDriver = d.storageDriver || 'local'
+    sysForm.fileviewurlpre = d.fileviewurlpre || ''
+    sysForm.about = d.about || ''
+    if (d.qiniu) {
+      sysForm.qiniu.bucket = d.qiniu.bucket || ''
+      sysForm.qiniu.ak = d.qiniu.ak || ''
+      sysForm.qiniu.zone = d.qiniu.zone || 'ZoneHuanan'
+      sysForm.qiniu.https = d.qiniu.https || '1'
+      sysForm.qiniu.usecdndomain = d.qiniu.usecdndomain || '0'
+      sysForm.qiniu.pathto = d.qiniu.pathto || ''
+      sysFlags.skSet = !!d.qiniu.skSet
+    }
+    sysForm.qiniu.sk = ''
+    if (d.smtp) {
+      sysForm.smtp.host = d.smtp.host || ''
+      sysForm.smtp.port = d.smtp.port || '465'
+      sysForm.smtp.user = d.smtp.user || ''
+      sysForm.smtp.from = d.smtp.from || ''
+      sysForm.smtp.fromname = d.smtp.fromname || ''
+      sysForm.smtp.secure = d.smtp.secure || '1'
+      sysFlags.passSet = !!d.smtp.passSet
+    }
+    sysForm.smtp.password = ''
+  } catch (e) { /* 忽略 */ }
+}
+
+async function saveSys() {
+  sysSaving.value = true
+  try {
+    const p = {
+      storageDriver: sysForm.storageDriver,
+      fileviewurlpre: sysForm.fileviewurlpre,
+      about: sysForm.about,
+      'qiniu.bucket': sysForm.qiniu.bucket,
+      'qiniu.ak': sysForm.qiniu.ak,
+      'qiniu.sk': sysForm.qiniu.sk,
+      'qiniu.zone': sysForm.qiniu.zone,
+      'qiniu.https': sysForm.qiniu.https || '1',
+      'qiniu.usecdndomain': sysForm.qiniu.usecdndomain || '0',
+      'qiniu.pathto': sysForm.qiniu.pathto || '',
+      'smtp.host': sysForm.smtp.host,
+      'smtp.port': sysForm.smtp.port,
+      'smtp.user': sysForm.smtp.user,
+      'smtp.password': sysForm.smtp.password,
+      'smtp.from': sysForm.smtp.from,
+      'smtp.fromname': sysForm.smtp.fromname,
+      'smtp.secure': sysForm.smtp.secure,
+    }
+    await api.adminSysConfigSave(p)
+    ElMessage.success(t('common.saved'))
+    loadSys()
+  } catch (e) {
+    ElMessage.error(e.message || t('common.saveFailed'))
+  } finally {
+    sysSaving.value = false
   }
 }
 
@@ -101,7 +175,7 @@ async function submitAdd() {
   }
 }
 
-onMounted(() => { loadSite(); load() })
+onMounted(() => { loadSite(); loadSys(); load() })
 </script>
 <template>
   <div class="bar">
@@ -130,6 +204,61 @@ onMounted(() => { loadSite(); load() })
       </el-form-item>
       <el-form-item>
         <el-button type="primary" :loading="siteSaving" @click="saveSite">{{ $t('common.save') }}</el-button>
+      </el-form-item>
+    </el-form>
+  </el-card>
+
+  <el-card class="group-card" shadow="never">
+    <template #header><b>系统配置(存储 / 七牛直传 / 邮件)</b></template>
+    <el-form label-width="120px" style="max-width:680px">
+      <el-form-item label="存储方式">
+        <el-select v-model="sysForm.storageDriver" style="width:220px">
+          <el-option label="本地磁盘 local" value="local" />
+          <el-option label="七牛云 qiniu(推荐)" value="qiniu" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="图片访问域名">
+        <el-input v-model="sysForm.fileviewurlpre" placeholder="https://cdn.example.com/(以 / 结尾)" />
+      </el-form-item>
+
+      <el-divider content-position="left">七牛云</el-divider>
+      <el-form-item label="Bucket"><el-input v-model="sysForm.qiniu.bucket" /></el-form-item>
+      <el-form-item label="AccessKey"><el-input v-model="sysForm.qiniu.ak" /></el-form-item>
+      <el-form-item label="SecretKey">
+        <el-input v-model="sysForm.qiniu.sk" type="password" :placeholder="sysFlags.skSet ? '已设置,留空表示不修改' : '未设置'" />
+      </el-form-item>
+      <el-form-item label="区域">
+        <el-select v-model="sysForm.qiniu.zone" style="width:240px">
+          <el-option v-for="z in zones" :key="z" :label="z" :value="z" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="Path 前缀">
+        <el-input v-model="sysForm.qiniu.pathto" placeholder="可选,如 uploads/" />
+      </el-form-item>
+
+      <el-divider content-position="left">邮件服务 SMTP(注册验证码)</el-divider>
+      <el-form-item label="Host"><el-input v-model="sysForm.smtp.host" placeholder="smtp.qq.com" /></el-form-item>
+      <el-form-item label="Port"><el-input v-model="sysForm.smtp.port" placeholder="465" /></el-form-item>
+      <el-form-item label="账号"><el-input v-model="sysForm.smtp.user" placeholder="发信邮箱" /></el-form-item>
+      <el-form-item label="密码/授权码">
+        <el-input v-model="sysForm.smtp.password" type="password" :placeholder="sysFlags.passSet ? '已设置,留空表示不修改' : '未设置'" />
+      </el-form-item>
+      <el-form-item label="发件人"><el-input v-model="sysForm.smtp.from" placeholder="留空则用账号" /></el-form-item>
+      <el-form-item label="发件人名称"><el-input v-model="sysForm.smtp.fromname" /></el-form-item>
+      <el-form-item label="加密方式">
+        <el-select v-model="sysForm.smtp.secure" style="width:220px">
+          <el-option label="SSL(465)" value="1" />
+          <el-option label="STARTTLS(587)" value="0" />
+        </el-select>
+      </el-form-item>
+
+      <el-divider content-position="left">关于社团</el-divider>
+      <el-form-item label="关于内容">
+        <el-input v-model="sysForm.about" type="textarea" :rows="6" placeholder="支持 Markdown,显示在 /about 页面" />
+      </el-form-item>
+
+      <el-form-item>
+        <el-button type="primary" :loading="sysSaving" @click="saveSys">保存系统配置</el-button>
       </el-form-item>
     </el-form>
   </el-card>

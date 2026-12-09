@@ -1,9 +1,11 @@
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import api from '@/api'
 import { fmtDate } from '@/utils/format'
 
 const props = defineProps({ id: { type: [String, Number], required: true } })
+const route = useRoute()
 const album = ref(null)
 const articles = ref([])
 const loading = ref(true)
@@ -25,22 +27,27 @@ async function load(id) {
 }
 
 watch(() => props.id, (id) => load(id))
-onMounted(() => load(props.id))
+onMounted(() => load(route.params.id || props.id))
 </script>
 
 <template>
-  <router-link to="/albums" class="back-link">{{ $t('reader.allAlbums') }}</router-link>
+  <router-link to="/albums" class="back-link">« 全部相册</router-link>
 
-  <div v-if="loading" class="empty">{{ $t('common.loading') }}</div>
-  <div v-else-if="notFound" class="empty">{{ $t('reader.notFoundAlbum') }}</div>
+  <div v-if="loading" class="empty">加载中…</div>
+  <div v-else-if="notFound" class="empty">相册不存在或未公开。</div>
 
   <template v-else>
-    <h2 style="margin:6px 0 18px">{{ album.albumName }}</h2>
-    <router-link v-for="a in articles" :key="a.id" class="post-card" :to="`/article/${a.id}`">
-      <h2>{{ a.title }}</h2>
-      <div class="post-meta">{{ a.authorInfo && a.authorInfo.nickName }} · {{ fmtDate(a.updateTime) }}</div>
-      <div v-if="a.brief" class="post-brief">{{ a.brief }}</div>
-    </router-link>
-    <p v-if="!articles.length" class="empty">{{ $t('reader.noAlbumArticles') }}</p>
+    <div class="section-head">
+      <h2>{{ album.albumName }}</h2>
+      <span class="more">{{ articles.length }} 篇作品</span>
+    </div>
+    <div class="post-grid">
+      <router-link v-for="a in articles" :key="a.id" class="post-card" :to="`/article/${a.id}`">
+        <h2>{{ a.title }}</h2>
+        <div class="post-meta">{{ a.authorInfo && a.authorInfo.nickName }} · {{ fmtDate(a.updateTime) }}</div>
+        <div v-if="a.brief" class="post-brief">{{ a.brief }}</div>
+      </router-link>
+    </div>
+    <p v-if="!articles.length" class="empty">该相册下还没有已发布作品。</p>
   </template>
 </template>

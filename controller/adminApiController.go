@@ -65,8 +65,10 @@ func (ctrl AdminApiController) SettingSave(c *gin.Context) {
     }
     respOK(c, nil)
 }
+
 /**
- * Upload 上传图片,按配置选择本地磁盘或七牛云存储,返回可访问 URL。
+ * Upload 上传图片,按配置选择本地磁盘或七牛云存储(后端转发),返回可访问 URL。
+ * 说明:浏览器直传走 /api/upload/token,此接口作为兜底保留。
  */
 func (ctrl AdminApiController) Upload(c *gin.Context) {
     uploadFile, err := c.FormFile("file")
@@ -121,7 +123,7 @@ func (ctrl AdminApiController) Upload(c *gin.Context) {
 }
 
 /**
- * ArticleRemove 删除文章,并清理其专辑关联与计数。
+ * ArticleRemove 删除文章,并清理其专辑关联、计数与评论。
  */
 func (ctrl AdminApiController) ArticleRemove(c *gin.Context) {
     articleId, _ := strconv.Atoi(c.DefaultPostForm("id", "0"))
@@ -133,6 +135,8 @@ func (ctrl AdminApiController) ArticleRemove(c *gin.Context) {
         relationAlbum.RemoveRowByArticleId(articleId)
         new(Album).UpdateAlbumArticleTotal(albumId, -1)
     }
+    //删除该文章下的评论
+    new(Comment).RemoveByArticle(articleId)
     respOK(c, gin.H{"affectRows": rowAffect})
 }
 
@@ -174,12 +178,26 @@ func (ctrl AdminApiController) TagRemove(c *gin.Context) {
     affect := new(Tags).RemoveTagById(tagId)
     respOK(c, gin.H{"affectRows": affect})
 }
+
 /**
- * ArticleSave 新建或更新文章,同步维护专辑关联/计数与标签关联。
- * id 为 0 表示新建;albumId 为 -1 表示无专辑。
+ * ArticleSave 管理员新建/更新文章。
  */
 func (ctrl AdminApiController) ArticleSave(c *gin.Context) {
-    articleId, _ := strconv.Atoi(c.DefaultPostForm("id", "0"))
+    articleId, err := saveArticleCore(c, ctrl.GetCacheUinfo(c), true)
+    if err != nil {
+        respFail(c, errCodeParam, err.Error())
+        return
+    }
+    respOK(c, gin.H{"articleId": articleId})
+}
+
+/**
+ * saveArticleCore 新建或更新文章的核心逻辑,供管理员与成员共用。
+ * allowOthers=false 时只允许修改本人的文章。
+ * id 为 0 表示新建;albumId 为 -1 表示无专辑。
+ */
+func saveArticleCore(c *gin.Context, actor User, allowOthers bool) (articleId int, err error) {
+    articleId, _ = strconv.Atoi(c.DefaultPostForm("id", "0"))
     pubStatus, _ := strconv.ParseInt(c.PostForm("pubStatus"), 0, 8)
     independPage, _ := strconv.ParseInt(c.PostForm("independPage"), 0, 8)
 
@@ -212,9 +230,17 @@ func (ctrl AdminApiController) ArticleSave(c *gin.Context) {
     relationAlbum := new(RelationArticleAlbums)
 
     if articleId != 0 {
-        //更新:先取原专辑,再按新专辑调整归属与计数
+        //更新:先校验归属,再按新专辑调整归属与计数
+        existing, gerr := new(Article).GetArticleInfo(articleId)
+        if gerr != nil || existing.Id == 0 {
+            return 0, fmt.Errorf("文章不存在")
+        }
+        if !allowOthers && existing.AuthorId != actor.Id {
+            return 0, fmt.Errorf("无权修改他人的文章")
+        }
         originAlbumId := relationAlbum.GetBelongAlbumByArticleId(articleId)
         articleModel.Id = articleId
+        articleModel.AuthorId = existing.AuthorId
         articleModel.UpdateArticleRow(*articleModel)
         if albumId != -1 {
             _ = relationAlbum.UpdateRowByArticleId(articleId, albumId)
@@ -231,7 +257,7 @@ func (ctrl AdminApiController) ArticleSave(c *gin.Context) {
         }
     } else {
         //新建
-        articleModel.AuthorId = ctrl.GetCacheUinfo(c).Id
+        articleModel.AuthorId = actor.Id
         articleId = articleModel.CreateArticleRow(*articleModel)
         if albumId != -1 {
             _ = relationAlbum.UpdateRowByArticleId(articleId, albumId)
@@ -249,7 +275,39 @@ func (ctrl AdminApiController) ArticleSave(c *gin.Context) {
         }
         new(RelationArticleTags).Relations(tagIds, articleId)
     }
-    respOK(c, gin.H{"articleId": articleId})
+    return articleId, nil
 }
 
+/**
+ * UserRole 管理员调整用户角色(member/admin)。
+ */
+func (ctrl AdminApiController) UserRole(c *gin.Context) {
+    id, _ := strconv.Atoi(c.DefaultPostForm("id", "0"))
+    role := strings.ToLower(strings.TrimSpace(c.DefaultPostForm("role", "")))
+    if id == 0 || (role != "admin" && role != "member") {
+        respFail(c, errCodeParam, "参数错误")
+        return
+    }
+    if err := new(User).UpdateRole(id, role); err != nil {
+        respFail(c, errCodeServer, err.Error())
+        return
+    }
+    respOK(c, nil)
+}
 
+/**
+ * UserRemove 管理员删除用户(不能删除自己)。
+ */
+func (ctrl AdminApiController) UserRemove(c *gin.Context) {
+    id, _ := strconv.Atoi(c.DefaultPostForm("id", "0"))
+    me := ctrl.GetCacheUinfo(c)
+    if id == 0 || id == me.Id {
+        respFail(c, errCodeParam, "不能删除自己")
+        return
+    }
+    if err := new(User).DeleteUser(id); err != nil {
+        respFail(c, errCodeServer, err.Error())
+        return
+    }
+    respOK(c, nil)
+}

@@ -8,6 +8,7 @@ import Article from '@/views/reader/Article.vue'
 import TagPage from '@/views/reader/TagPage.vue'
 import Albums from '@/views/reader/Albums.vue'
 import AlbumPage from '@/views/reader/AlbumPage.vue'
+import About from '@/views/reader/About.vue'
 import Install from '@/views/Install.vue'
 
 const routes = [
@@ -20,8 +21,24 @@ const routes = [
       { path: 'tag/:id', name: 'reader-tag', component: TagPage, props: true },
       { path: 'albums', name: 'reader-albums', component: Albums },
       { path: 'album/:id', name: 'reader-album', component: AlbumPage, props: true },
+      { path: 'about', name: 'about', component: About },
     ],
   },
+
+  { path: '/login', name: 'login', component: () => import('@/views/Login.vue') },
+  { path: '/register', name: 'register', component: () => import('@/views/Register.vue') },
+
+  {
+    path: '/member',
+    component: () => import('@/views/member/MemberLayout.vue'),
+    meta: { requiresAuth: true },
+    children: [
+      { path: '', name: 'member-home', component: () => import('@/views/member/MemberHome.vue') },
+      { path: 'new', name: 'member-new', component: () => import('@/views/member/ArticleEdit.vue') },
+      { path: 'edit/:id', name: 'member-edit', component: () => import('@/views/member/ArticleEdit.vue'), props: true },
+    ],
+  },
+
   { path: '/install', name: 'install', component: Install },
 
   // 管理端:异步分包,Element Plus 只打进这些 chunk
@@ -29,7 +46,7 @@ const routes = [
   {
     path: '/admin',
     component: () => import('@/layouts/AdminLayout.vue'),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, requiresAdmin: true },
     children: [
       { path: '', name: 'admin-dashboard', component: () => import('@/views/admin/Dashboard.vue') },
       { path: 'articles', name: 'admin-articles', component: () => import('@/views/admin/Articles.vue') },
@@ -73,7 +90,10 @@ router.beforeEach(async (to) => {
     const auth = useAuthStore()
     if (!auth.checked) await auth.fetchMe()
     if (!auth.isLoggedIn()) {
-      return { name: 'admin-login', query: { redirect: to.fullPath } }
+      return { name: 'login', query: { redirect: to.fullPath } }
+    }
+    if (to.meta.requiresAdmin && !auth.isAdmin()) {
+      return { name: 'member-home' }
     }
   }
   return true

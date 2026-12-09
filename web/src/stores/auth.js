@@ -3,15 +3,13 @@ import { ref } from 'vue'
 import api from '@/api'
 
 export const useAuthStore = defineStore('auth', () => {
-  const user = ref(null)       // { accountEmail, nickName, headImageUri, ... }
-  const sitename = ref('')
+  const user = ref(null)       // { accountEmail, nickName, headImageUri, role }
   const checked = ref(false)   // 是否已向后端确认过登录态
 
   async function fetchMe() {
     try {
-      const data = await api.me()
-      user.value = data.user && data.user.accountEmail ? data.user : null
-      sitename.value = data.sitename || ''
+      const data = await api.authMe()
+      user.value = data && data.user && data.user.accountEmail ? data.user : null
     } catch (e) {
       user.value = null
     } finally {
@@ -21,18 +19,19 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function login(email, password) {
-    const data = await api.login(email, password)
+    const data = await api.authLogin(email, password)
     user.value = data
     checked.value = true
     return data
   }
 
   async function logout() {
-    try { await api.logout() } catch (e) { /* ignore */ }
+    try { await api.authLogout() } catch (e) { /* ignore */ }
     user.value = null
   }
 
   const isLoggedIn = () => !!(user.value && user.value.accountEmail)
+  const isAdmin = () => !!(user.value && user.value.role === 'admin')
 
-  return { user, sitename, checked, fetchMe, login, logout, isLoggedIn }
+  return { user, checked, fetchMe, login, logout, isLoggedIn, isAdmin }
 })

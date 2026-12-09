@@ -148,6 +148,16 @@ func WriteWebConfig(f InstallForm) error {
             "usecdndomain": "0",
             "pathto":       "",
         },
+        "smtp": map[string]interface{}{
+            "host":     "",
+            "port":     "465",
+            "user":     "",
+            "password": "",
+            "from":     "",
+            "fromname": "",
+            "secure":   "1",
+        },
+        "about": "",
     }
 
     data, err := yaml.Marshal(cfg)
@@ -211,13 +221,13 @@ func ConfigureStorage(conf map[string]string) {
     QiNiuUploader.https = conf["qiniuoss.https"] == "1"
     QiNiuUploader.useCdnDomain = conf["qiniuoss.usecdndomain"] == "1"
     QiNiuUploader.pathTo = conf["qiniuoss.pathto"]
+    QiNiuUploader.domain = conf["fileviewurlpre"]
 }
 
 /**
  * EnsureRuntimeDirs 创建运行期需要的目录(日志目录、本地上传目录).
  */
-func EnsureRuntimeDirs(conf map[string]string) error {
-    dirs := []string{}
+func EnsureRuntimeDirs(conf map[string]string) error {    dirs := []string{}
     if lf := conf["servicelog.logfile"]; lf != "" {
         dirs = append(dirs, lf)
     }
@@ -236,4 +246,43 @@ func EnsureRuntimeDirs(conf map[string]string) error {
         }
     }
     return nil
+}
+
+/**
+ * UpdateSystemConfig 按「点号路径」更新系统配置(存储/七牛/邮件等),保留其余配置段。
+ * 例如 key "qiniuoss.ak" 会写入嵌套的 qiniuoss.ak。
+ */
+func UpdateSystemConfig(updates map[string]string) error {
+    data, err := os.ReadFile(ConfigFilePath())
+    if err != nil {
+        return err
+    }
+    root := map[interface{}]interface{}{}
+    if err := yaml.Unmarshal(data, &root); err != nil {
+        return err
+    }
+    for key, val := range updates {
+        setNestedConfig(root, strings.Split(key, "."), val)
+    }
+    out, err := yaml.Marshal(root)
+    if err != nil {
+        return err
+    }
+    return os.WriteFile(ConfigFilePath(), out, 0644)
+}
+
+// setNestedConfig 在嵌套 map 中按路径写入字符串值,自动创建中间节点
+func setNestedConfig(cur map[interface{}]interface{}, parts []string, val string) {
+    for i, p := range parts {
+        if i == len(parts)-1 {
+            cur[p] = val
+            return
+        }
+        child, ok := cur[p].(map[interface{}]interface{})
+        if !ok {
+            child = map[interface{}]interface{}{}
+            cur[p] = child
+        }
+        cur = child
+    }
 }

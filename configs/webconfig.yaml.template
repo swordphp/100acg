@@ -62,3 +62,17 @@ qiniuOSS:
   zone: "ZoneHuanan"
   usecdndomain : "0"
   pathto: ""
+
+# ===== 邮件服务(SMTP,用于成员注册验证码) =====
+# secure=1 为 SSL(常见 465 端口),secure=0 为 STARTTLS(常见 587 端口)
+smtp:
+  host: ""
+  port: "465"
+  user: ""
+  password: ""
+  from: ""
+  fromname: "100ACG"
+  secure: "1"
+
+# 关于社团页面内容(支持 Markdown),可在后台「系统配置」里编辑
+about: ""

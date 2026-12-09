@@ -26,7 +26,7 @@ func (api ArticleApi) ArticleInfo(c *gin.Context) {
         respFail(c, errCodeNotFound, "article not found")
         return
     }
-    resp := ResArticle{ArticleInfo: articleInfo}
+    resp := ResArticle{ArticleInfo: scrubArticleAuthor(articleInfo)}
     resp.Tags = api.getTagsByArticleId([]int{articleId})
     resp.Album, _ = api.getAlbumInfoByArticleId(articleId)
     respOK(c, resp)
@@ -45,7 +45,7 @@ func (ArticleApi) ArticleList(c *gin.Context) {
         respFail(c, errCodeServer, "get article list error")
         return
     }
-    respOK(c, articleList)
+    respOK(c, scrubArticleAuthors(articleList))
 }
 
 // getTagsByArticleId 通过文章 ID 取其标签
@@ -74,4 +74,19 @@ func (ArticleApi) getAlbumInfoByArticleId(id int) (*Album, error) {
         return &defaultAlbum, nil
     }
     return &info, nil
+}
+
+// scrubArticleAuthor 清除公开返回中作者信息的隐私字段(邮箱、角色)
+func scrubArticleAuthor(a Article) Article {
+    a.AuthorInfo.AccountEmail = ""
+    a.AuthorInfo.Role = ""
+    return a
+}
+
+// scrubArticleAuthors 批量清除作者隐私字段
+func scrubArticleAuthors(rows []Article) []Article {
+    for i := range rows {
+        rows[i] = scrubArticleAuthor(rows[i])
+    }
+    return rows
 }

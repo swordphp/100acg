@@ -7,6 +7,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { QuillEditor } from '@vueup/vue-quill'
 import '@vueup/vue-quill/dist/vue-quill.snow.css'
 import api from '@/api'
+import { uploadImage } from '@/utils/qiniu'
 
 const props = defineProps({ id: { type: [String, Number], default: 0 } })
 const router = useRouter()
@@ -126,7 +127,7 @@ async function onUpload(ev) {
   const file = ev.target.files && ev.target.files[0]
   if (!file) return
   try {
-    const url = await api.upload(file, file.name)
+    const url = await uploadImage(file)
     if (mode.value === 'rich' && quillRef.value) {
       const quill = quillRef.value.getQuill()
       const range = quill.getSelection(true)

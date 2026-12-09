@@ -11,6 +11,7 @@ import (
 const (
     errCodeOK      = 0
     errCodeParam   = 10  // 参数错误
+    errCodeAuth    = 401 // 未登录 / 无权限
     errCodeNotFound = 404 // 资源不存在
     errCodeServer  = 500 // 服务端错误
 )

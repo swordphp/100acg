@@ -25,7 +25,7 @@ async function onLogout() {
 <template>
   <el-container class="admin-root">
     <el-aside width="210px" class="admin-aside">
-      <div class="brand">HappyBlog</div>
+      <div class="brand">100ACG</div>
       <el-menu :default-active="activeMenu" router unique-opened>
         <el-menu-item index="/admin"><span>{{ $t('admin.menu.dashboard') }}</span></el-menu-item>
         <el-menu-item index="/admin/articles"><span>{{ $t('admin.menu.articles') }}</span></el-menu-item>

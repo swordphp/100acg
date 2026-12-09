@@ -59,3 +59,76 @@ func (ctrl SettingController) SiteConfigSave(c *gin.Context) {
     }
     respOK(c, nil)
 }
+
+/**
+ * SysConfigGet 返回系统配置(存储 / 七牛 / 邮件 / 关于),密码类字段不外泄,只返回是否已设置。
+ */
+func (ctrl SettingController) SysConfigGet(c *gin.Context) {
+    respOK(c, gin.H{
+        "storageDriver":  webConf["storage.driver"],
+        "fileviewurlpre": webConf["fileviewurlpre"],
+        "qiniu": gin.H{
+            "bucket":       webConf["qiniuoss.bucket"],
+            "ak":           webConf["qiniuoss.ak"],
+            "skSet":        webConf["qiniuoss.sk"] != "",
+            "zone":         webConf["qiniuoss.zone"],
+            "https":        webConf["qiniuoss.https"],
+            "usecdndomain": webConf["qiniuoss.usecdndomain"],
+            "pathto":       webConf["qiniuoss.pathto"],
+        },
+        "smtp": gin.H{
+            "host":     webConf["smtp.host"],
+            "port":     webConf["smtp.port"],
+            "user":     webConf["smtp.user"],
+            "from":     webConf["smtp.from"],
+            "fromname": webConf["smtp.fromname"],
+            "secure":   webConf["smtp.secure"],
+            "passSet":  webConf["smtp.password"] != "",
+        },
+        "about": webConf["about"],
+    })
+}
+
+/**
+ * SysConfigSave 保存系统配置(存储 / 七牛 / 邮件 / 关于)到配置文件并热加载。
+ * 七牛 sk 与 smtp 密码为空时不覆盖原值。
+ */
+func (ctrl SettingController) SysConfigSave(c *gin.Context) {
+    updates := map[string]string{}
+
+    for _, k := range []string{"storageDriver", "fileviewurlpre", "about"} {
+        if v, ok := c.GetPostForm(k); ok {
+            key := k
+            if k == "storageDriver" {
+                key = "storage.driver"
+            }
+            updates[key] = strings.TrimSpace(v)
+        }
+    }
+    for _, k := range []string{"bucket", "ak", "zone", "https", "usecdndomain", "pathto"} {
+        if v, ok := c.GetPostForm("qiniu." + k); ok {
+            updates["qiniuoss."+k] = strings.TrimSpace(v)
+        }
+    }
+    if v, ok := c.GetPostForm("qiniu.sk"); ok && strings.TrimSpace(v) != "" {
+        updates["qiniuoss.sk"] = strings.TrimSpace(v)
+    }
+    for _, k := range []string{"host", "port", "user", "from", "fromname", "secure"} {
+        if v, ok := c.GetPostForm("smtp." + k); ok {
+            updates["smtp."+k] = strings.TrimSpace(v)
+        }
+    }
+    if v, ok := c.GetPostForm("smtp.password"); ok && v != "" {
+        updates["smtp.password"] = v
+    }
+
+    if err := lib.UpdateSystemConfig(updates); err != nil {
+        respFail(c, errCodeServer, "保存失败: "+err.Error())
+        return
+    }
+    if conf, err := lib.LoadConfig(); err == nil {
+        lib.ConfigureStorage(conf)
+        Setup(conf)
+    }
+    respOK(c, nil)
+}
