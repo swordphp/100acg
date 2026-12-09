@@ -1,0 +1,40 @@
+# 100ACG 动漫社团站 —— systemd 服务(小主机)
+#
+# 部署位置:
+#   二进制  /opt/100acg/happyblog
+#   数据    /data/100acg(配置、SQLite、日志、上传)
+# 监听:127.0.0.1:8080(SakuraFrp 隧道后端就是这个地址,不要改)
+#
+# 安装:
+#   sudo install -o acg -g acg -m 0755 happyblog /opt/100acg/happyblog
+#   sudo mkdir -p /data/100acg && sudo chown -R acg:acg /data/100acg
+#   sudo install -m 0644 deploy/100acg.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now 100acg
+
+[Unit]
+Description=100ACG 动漫社团站
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=acg
+Group=acg
+WorkingDirectory=/data/100acg
+# 只绑定本机,对外由 SakuraFrp 隧道(HTTPS)暴露
+Environment=HOST=127.0.0.1
+Environment=PORT=8080
+ExecStart=/opt/100acg/happyblog
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65535
+
+# 加固
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/data/100acg
+
+[Install]
+WantedBy=multi-user.target

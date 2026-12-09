@@ -1,6 +1,40 @@
 # 部署 / Deploy
 
-单文件二进制可以直接跑,也可以用下面任意一种托管方式。程序监听端口默认 `:8888`,若设置了 `PORT` 环境变量则用它(PaaS 会自动注入)。
+单文件二进制可以直接跑,也可以用下面任意一种托管方式。程序监听端口默认 `:8888`,若设置了 `PORT` 环境变量则用它(PaaS 会自动注入);设置 `HOST` 可只绑定指定网卡(如 `127.0.0.1`)。
+
+## 0. 小主机生产部署(100acg.cc)
+
+适用于 `docs/minipc-server.md` 描述的小主机(Ubuntu 24.04,用户 `acg`,数据盘 `/data`,SakuraFrp 隧道 `100acg.cc → 127.0.0.1:8080`)。
+
+- **服务单元**:[`100acg.service`](100acg.service)(监听 `127.0.0.1:8080`,工作目录 `/data/100acg`)
+- **一键部署**:在仓库根目录运行
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File deploy\deploy-to-minipc.ps1
+  ```
+  脚本会交叉编译 Linux 二进制、停掉占用 8080 的临时静态页、上传并启动 systemd 服务。
+
+手动步骤等价于:
+
+```bash
+# 本机交叉编译
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o build/happyblog .
+
+# 上传
+scp build/happyblog acg@192.168.137.2:/tmp/happyblog
+scp deploy/100acg.service acg@192.168.137.2:/tmp/100acg.service
+
+# 服务器上安装
+ssh acg@192.168.137.2
+sudo mkdir -p /opt/100acg /data/100acg && sudo chown -R acg:acg /data/100acg
+sudo pkill -f "http.server 8080" || true          # 停掉旧的临时静态页
+sudo install -o acg -g acg -m 0755 /tmp/happyblog /opt/100acg/happyblog
+sudo install -m 0644 /tmp/100acg.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now 100acg
+```
+
+首次访问 `https://100acg.cc` 会进入安装向导(数据/SQLite/日志都落在 `/data/100acg`)。安装后到后台「设置 → 系统配置」填写七牛与 SMTP。日志:`journalctl -u 100acg -n 50 --no-pager`。
+
+> 注意:程序内置 SQLite 已开启 WAL + `synchronous=NORMAL`,适合机械盘。
 
 ## 1. systemd(自己的 VPS / 服务器)
 

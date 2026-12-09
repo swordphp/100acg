@@ -19,8 +19,8 @@ assets/uploads/
 # 本地备份文件(安装数据等临时备份)
 *.bak
 *.bak.*
-# Test binary, built with `go test -c`
-*.test
+# 本地产物
+/build/
 
 # Output of the go coverage tool, specifically when used with LiteIDE
 *.out
