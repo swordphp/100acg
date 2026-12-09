@@ -1,0 +1,99 @@
+<div align="center">
+
+# 100ACG
+
+**动漫社团的对外网站 —— 单个 Go 二进制,下载、运行、浏览器里完成安装即可。**
+
+基于 [HappyBlog](https://github.com/swordphp/happyblog) 改造而来。无需外置数据库、无需 CGO、无需手写配置。默认用 SQLite(可选 MySQL/MariaDB),读者端与后台管理(Vue 3 + Element Plus)全部 `go:embed` 内嵌进二进制。
+
+[English](README.md) · 中文
+
+[![license](https://img.shields.io/github/license/swordphp/100acg)](LICENSE)
+[![stars](https://img.shields.io/github/stars/swordphp/100acg?style=social)](https://github.com/swordphp/100acg/stargazers)
+
+</div>
+
+## 这是什么
+
+100ACG 是一个动漫社团的对外网站,用于发布社团动态、成员介绍、作品文章等内容。它 fork 自 [HappyBlog](https://github.com/swordphp/happyblog),继承了后者的全部能力:
+
+- **一个文件就能部署。** `CGO_ENABLED=0` 纯 Go 编译,交叉编译出 Linux / macOS / Windows(amd64 & arm64)单文件,前端经 `go:embed` 一并内嵌。
+- **零数据库配置。** 内置纯 Go 的 SQLite,什么都不用装;以后需要再换 MySQL/MariaDB。
+- **图形化安装向导。** 不用手写 YAML,填个表单自动生成密钥、建管理员,全程无需重启。
+- **读者端 + 后台一套 SPA。** 全站 Vue 3,后台 Element Plus;支持 Markdown **和**富文本编辑;标签、专辑、图片上传(本地/七牛)、RSS、对外只读 API。
+- **中英双语界面。** 内置 vue-i18n 一键切换。
+
+## 快速开始
+
+### 方式一 —— 下载二进制(最简单)
+
+从 [Releases](https://github.com/swordphp/100acg/releases/latest) 下载对应系统的压缩包,解压后运行:
+
+```bash
+./happyblog            # Windows: happyblog.exe
+```
+
+浏览器打开 http://localhost:8888 完成安装向导即可。
+
+### 方式二 —— Docker(一行启动)
+
+```bash
+docker compose up -d
+```
+
+打开 http://localhost:8888。所有数据(SQLite 库、配置、上传、日志)持久化在命名卷里。想用 MySQL/MariaDB:`docker compose -f docker-compose.mysql.yml up -d`。
+
+### 方式三 —— 源码构建
+
+需要 Go 1.26+ 和 Node 22+(Node 仅用于构建前端,产物已提交在 `web/dist`):
+
+```bash
+make all               # 构建前端 + 编译二进制
+./happyblog
+```
+
+## 部署
+
+- **自己的 VPS(systemd)**:拷贝二进制,放入 [`deploy/happyblog.service`](deploy/happyblog.service),`systemctl enable --now happyblog`。完整步骤见 [deploy/](deploy/README.md)。
+- **Render**:仓库自带 [`render.yaml`](render.yaml)。数据持久化需付费档(starter+),free 档适合试跑。
+- **Railway**:仓库自带 [`railway.json`](railway.json);记得加一个挂载到 `/data` 的 Volume。见 [deploy/](deploy/README.md)。
+- **Fly.io**:仓库自带 [`fly.toml`](fly.toml)。详见 [deploy/](deploy/README.md)。
+
+端口默认 `:8888`,设置了 `PORT` 则用它(Render/Railway/Fly 会自动注入)。
+
+## 功能
+
+- 文章支持 Markdown **或**富文本(Quill)编辑,草稿、独立页面、别名、SEO 字段
+- 标签(多对多)、专辑(一对多)及文章计数实时维护
+- 图片上传:本地磁盘(默认)/ 七牛云,由 `storage.driver` 切换
+- 对外只读 API + RSS 2.0 订阅
+- 读者端页头可配置 GitHub 链接
+- 中英双语界面,持久化到 localStorage
+- SQLite(默认)/ MySQL / MariaDB,自动建表迁移
+
+## 对外 API
+
+统一返回体:`{ "errNo": 0, "errMsg": "success", "data": ... }`,只暴露已发布 / 公开内容。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/article/list/:page` | 已发布文章分页(每页 10 条) |
+| GET | `/api/article/info/:id` | 单篇已发布文章(含标签、专辑) |
+| GET | `/api/tags` | 全部标签 |
+| GET | `/api/tag/:id/articles` | 某标签下的已发布文章 |
+| GET | `/api/albums/:page` | 公开专辑分页 |
+| GET | `/api/album/:id` | 单个公开专辑及其文章 |
+| GET | `/api/rss` | RSS 2.0 订阅 |
+
+## 本地开发
+
+```bash
+cd web && npm run dev     # Vite 开发服务器 :5173(已代理 /api、/admin/api 到 :8888)
+go run .                  # 后端 :8888
+```
+
+架构见 [设计文档](design.md)。欢迎提 issue 和 PR。
+
+## 许可证
+
+[MIT](LICENSE)
