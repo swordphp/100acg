@@ -36,24 +36,24 @@ async function onLogout() {
           <img class="brand-logo" :src="logoUrl" :alt="site.sitename" />
         </router-link>
         <nav class="site-nav">
-          <router-link to="/">首页</router-link>
-          <router-link to="/activities">活动</router-link>
-          <router-link to="/albums">相册</router-link>
-          <router-link to="/members">成员墙</router-link>
-          <router-link to="/about">关于</router-link>
+          <router-link to="/">{{ $t('nav.home') }}</router-link>
+          <router-link to="/activities">{{ $t('nav.activities') }}</router-link>
+          <router-link to="/albums">{{ $t('nav.albums') }}</router-link>
+          <router-link to="/members">{{ $t('nav.members') }}</router-link>
+          <router-link to="/about">{{ $t('nav.about') }}</router-link>
           <a v-if="githubUrl" :href="githubUrl" target="_blank" rel="noopener">GitHub</a>
         </nav>
         <div class="nav-right">
           <ThemeSwitch />
           <LangSwitch />
           <template v-if="auth.isLoggedIn()">
-            <router-link v-if="auth.isAdmin()" to="/admin" class="nav-plain">后台</router-link>
-            <router-link to="/member" class="nav-plain">{{ auth.user && auth.user.nickName || '我的空间' }}</router-link>
-            <button class="btn small ghost" @click="onLogout">退出</button>
+            <router-link v-if="auth.isAdmin()" to="/admin" class="nav-plain">{{ $t('nav.admin') }}</router-link>
+            <router-link to="/member" class="nav-plain">{{ auth.user && auth.user.nickName || $t('nav.mySpace') }}</router-link>
+            <button class="btn small ghost" @click="onLogout">{{ $t('nav.logout') }}</button>
           </template>
           <template v-else>
-            <router-link to="/login" class="nav-plain">登录</router-link>
-            <router-link to="/register" class="btn small primary">加入我们</router-link>
+            <router-link to="/login" class="nav-plain">{{ $t('nav.login') }}</router-link>
+            <router-link to="/register" class="btn small primary">{{ $t('nav.join') }}</router-link>
           </template>
         </div>
       </div>
@@ -64,7 +64,7 @@ async function onLogout() {
     </main>
 
     <footer class="site-footer">
-      {{ site.sitename }} · 动漫社团 · <a href="/api/rss">RSS</a>
+      {{ site.sitename }} · {{ $t('reader.club') }} · <a href="/api/rss">RSS</a>
     </footer>
   </div>
 </template>

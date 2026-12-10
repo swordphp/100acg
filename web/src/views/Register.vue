@@ -1,5 +1,6 @@
 <script setup>
 import { reactive, ref, onMounted, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
@@ -9,6 +10,7 @@ import ThemeSwitch from '@/components/ThemeSwitch.vue'
 import logoUrl from '@/assets/logo.png'
 
 const router = useRouter()
+const { t } = useI18n()
 const auth = useAuthStore()
 const site = useSiteStore()
 
@@ -36,7 +38,7 @@ function startCountdown() {
 async function sendCode() {
   err.value = ''
   if (!f.email) {
-    err.value = '请先填写邮箱'
+    err.value = t('auth.register.needEmail')
     return
   }
   sending.value = true
@@ -44,7 +46,7 @@ async function sendCode() {
     await api.authSendCode(f.email)
     startCountdown()
   } catch (e) {
-    err.value = e.message || '验证码发送失败'
+    err.value = e.message || t('auth.register.sendFailed')
   } finally {
     sending.value = false
   }
@@ -53,7 +55,7 @@ async function sendCode() {
 async function submit() {
   err.value = ''
   if (!f.email || !f.code || !f.password) {
-    err.value = '请填写邮箱、验证角色和密码'
+    err.value = t('auth.register.needInput')
     return
   }
   loading.value = true
@@ -62,7 +64,7 @@ async function submit() {
     await auth.fetchMe()
     router.push('/member')
   } catch (e) {
-    err.value = e.message || '注册失败'
+    err.value = e.message || t('auth.register.failed')
   } finally {
     loading.value = false
   }
@@ -86,36 +88,36 @@ async function submit() {
     <main class="main">
       <div class="auth-wrap">
         <div class="auth-card">
-          <h1 class="auth-title">加入社团</h1>
-          <p class="auth-sub">邮箱会收到两个动漫角色名,填写正确即可注册</p>
+          <h1 class="auth-title">{{ $t('auth.register.title') }}</h1>
+          <p class="auth-sub">{{ $t('auth.register.sub') }}</p>
           <form @submit.prevent="submit">
             <div class="field">
-              <label>邮箱</label>
+              <label>{{ $t('auth.register.email') }}</label>
               <input v-model="f.email" class="input" type="email" placeholder="you@example.com" />
             </div>
             <div class="field">
-              <label>邮箱验证角色</label>
+              <label>{{ $t('auth.register.code') }}</label>
               <div class="row-inline">
-                <input v-model="f.code" class="input" placeholder="如:古河渚 康娜" />
+                <input v-model="f.code" class="input" :placeholder="$t('auth.register.codePh')" />
                 <button type="button" class="btn" :disabled="sending || countdown > 0" @click="sendCode">
-                  {{ countdown > 0 ? `${countdown}s` : '发送角色名' }}
+                  {{ countdown > 0 ? `${countdown}s` : $t('auth.register.sendCode') }}
                 </button>
               </div>
             </div>
             <div class="field">
-              <label>密码(至少 6 位)</label>
-              <input v-model="f.password" class="input" type="password" placeholder="设置密码" />
+              <label>{{ $t('auth.register.password') }}</label>
+              <input v-model="f.password" class="input" type="password" :placeholder="$t('auth.register.passwordPh')" />
             </div>
             <div class="field">
-              <label>昵称(可选)</label>
-              <input v-model="f.nickname" class="input" placeholder="显示名称" />
+              <label>{{ $t('auth.register.nickname') }}</label>
+              <input v-model="f.nickname" class="input" :placeholder="$t('auth.register.nicknamePh')" />
             </div>
             <p v-if="err" class="muted" style="color:#ff5c7a">{{ err }}</p>
             <button class="btn primary" style="width:100%" :disabled="loading" type="submit">
-              {{ loading ? '注册中…' : '注册并登录' }}
+              {{ loading ? $t('auth.register.submitting') : $t('auth.register.submit') }}
             </button>
           </form>
-          <p class="auth-alt">已有账号?<router-link to="/login">去登录</router-link></p>
+          <p class="auth-alt">{{ $t('auth.register.hasAccount') }}<router-link to="/login">{{ $t('auth.register.login') }}</router-link></p>
         </div>
       </div>
     </main>
