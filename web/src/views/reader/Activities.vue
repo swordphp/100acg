@@ -39,7 +39,6 @@ onMounted(async () => {
 
 <template>
   <section class="timeline-hero">
-    <span class="hero-badge">CLUB EVENTS · 活动</span>
     <h1 class="timeline-title">活动时间轴</h1>
     <p class="timeline-sub">社团的过往精彩与近期预告,都在这条时间线上。</p>
   </section>

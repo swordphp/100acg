@@ -32,7 +32,6 @@ onMounted(async () => {
 
 <template>
   <section class="timeline-hero">
-    <span class="hero-badge">MEMBERS · 成员</span>
     <h1 class="timeline-title">核心成员墙</h1>
     <p class="timeline-sub">每一张脸、每一个外号,都是社团的一部分。</p>
   </section>
