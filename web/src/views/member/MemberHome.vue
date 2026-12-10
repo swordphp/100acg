@@ -494,7 +494,8 @@ async function copyInvite(code) {
   gap: 10px; overflow-y: auto; padding: 4px 2px 2px;
 }
 .preset-item {
-  padding: 0; border-radius: 50%; overflow: hidden; aspect-ratio: 1 / 1;
+  width: 64px; height: 64px; justify-self: center;
+  padding: 0; border-radius: 50%; overflow: hidden;
   border: 2px solid transparent; background: #222; cursor: pointer;
 }
 .preset-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
