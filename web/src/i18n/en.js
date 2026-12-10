@@ -324,6 +324,7 @@ export default {
     galleryAddImages: 'Add images',
     galleryUploading: 'Uploading…',
     galleryHint: 'Saved together with the article; visibility follows the article. Leave empty for no gallery. Images over 1MB are compressed automatically.',
+    galleryMovedHint: 'Photos are published separately in "My Albums":',
     tags: 'Tags (click to select, multiple allowed)',
     noTags: 'No tags available yet. An admin needs to add some first.',
     saveDraft: 'Save draft',

@@ -323,6 +323,7 @@ export default {
     galleryAddImages: '添加图片',
     galleryUploading: '上传中…',
     galleryHint: '相册会与文章一起保存,可见范围跟随文章;不填则不含相册。图片超过 1MB 会自动压缩',
+    galleryMovedHint: '照片请到「我的相册」单独创建和管理:',
     tags: '标签(点击选择,可多选)',
     noTags: '还没有可用标签,等管理员添加后再来选。',
     saveDraft: '存草稿',
