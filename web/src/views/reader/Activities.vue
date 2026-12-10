@@ -80,7 +80,7 @@ onMounted(async () => {
           v-for="(a, i) in past"
           :key="a.id"
           class="timeline-item"
-          :class="{ right: i % 2 === 1 }"
+          :class="{ right: (i + upcoming.length) % 2 === 1 }"
         >
           <div class="timeline-card tape">
             <div class="timeline-date">🕒 {{ fmtDate(a.startTime, true) }}</div>
