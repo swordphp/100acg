@@ -38,6 +38,7 @@ func ApiRouter(router *gin.Engine) {
 		apiGroup.GET("/albums/:page", publicApi.Albums)
 		apiGroup.GET("/album/:id", publicApi.AlbumInfo)
 		apiGroup.GET("/activities", publicApi.Activities)
+		apiGroup.GET("/activity/:id", publicApi.ActivityInfo)
 		apiGroup.GET("/members", publicApi.Members)
 
 		//RSS 订阅
@@ -74,6 +75,14 @@ func ApiRouter(router *gin.Engine) {
 			member.POST("/invite/generate", controller.CMember.GenerateInvite)
 			member.POST("/comment/add", controller.CMember.AddComment)
 			member.POST("/comment/remove", controller.CMember.RemoveComment)
+
+			//活动参与:报名 / 作品 / 投票
+			member.GET("/activity/:id", controller.CMember.ActivityState)
+			member.POST("/activity/signup", controller.CMember.ActivitySignup)
+			member.POST("/activity/cancel-signup", controller.CMember.ActivityCancelSignup)
+			member.POST("/activity/work/save", controller.CMember.ActivityWorkSave)
+			member.POST("/activity/work/remove", controller.CMember.ActivityWorkRemove)
+			member.POST("/activity/vote", controller.CMember.ActivityVote)
 		}
 
 		//七牛直传票据(需登录)
