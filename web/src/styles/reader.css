@@ -361,18 +361,18 @@ html[data-theme="light"] .timeline-card:hover {
 }
 .timeline { position: relative; padding: 10px 0 6px; }
 .timeline::before {
-  content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px;
+  content: ""; position: absolute; left: 14px; top: 0; bottom: 0; width: 2px;
   background: linear-gradient(var(--accent), var(--accent-2));
-  transform: translateX(-50%); opacity: .5;
+  opacity: .5;
 }
-.timeline-item { position: relative; width: 50%; padding: 0 36px 30px 0; }
-.timeline-item.right { margin-left: 50%; padding: 0 0 30px 36px; }
+.timeline-item { position: relative; width: 100%; padding: 0 40px 30px 44px; }
+.timeline-item.right { padding: 0 0 30px 84px; }
 .timeline-item::after {
-  content: ""; position: absolute; top: 14px; right: -7px; width: 14px; height: 14px;
+  content: ""; position: absolute; top: 14px; left: 8px; width: 14px; height: 14px;
   border-radius: 50%; background: var(--accent);
   box-shadow: 0 0 0 4px var(--bg), 0 0 16px var(--accent);
 }
-.timeline-item.right::after { left: -7px; right: auto; }
+.timeline-item.right::after { left: 8px; right: auto; }
 .timeline-card {
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
   box-shadow: var(--shadow); padding: 22px 24px; position: relative;
@@ -387,9 +387,10 @@ html[data-theme="light"] .timeline-card:hover {
 .timeline-cover { margin: 4px 0 14px; }
 .timeline-cover img { width: 100%; height: auto; }
 @media (max-width: 760px) {
-  .timeline::before { left: 18px; }
-  .timeline-item, .timeline-item.right { width: 100%; margin-left: 0; padding: 0 0 26px 44px; }
-  .timeline-item::after, .timeline-item.right::after { left: 11px; right: auto; }
+  .timeline::before { left: 14px; }
+  .timeline-item, .timeline-item.right { width: 100%; margin-left: 0; padding: 0 0 26px 40px; }
+  .timeline-item.right { padding-left: 64px; }
+  .timeline-item::after, .timeline-item.right::after { left: 8px; right: auto; }
 }
 
 /* ===== 成员墙 ===== */
