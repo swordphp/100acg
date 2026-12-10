@@ -280,8 +280,8 @@ func saveArticleCore(c *gin.Context, actor User, allowOthers bool) (articleId in
 		}
 	}
 
-	//处理标签关联:tags 为逗号分隔的标签 ID
-	if tagsStr := c.DefaultPostForm("tags", ""); tagsStr != "" {
+	//处理标签关联:tags 为逗号分隔的标签 ID;提交空值表示清空标签
+	if tagsStr, ok := c.GetPostForm("tags"); ok {
 		tagIds := make([]int, 0)
 		for _, s := range strings.Split(tagsStr, ",") {
 			if id, _ := strconv.Atoi(s); id != 0 {

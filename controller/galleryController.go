@@ -79,6 +79,21 @@ func parseGalleryTagIds(raw string) []int {
 	return out
 }
 
+// syncGalleryTagsForArticle 让文章关联的相册直接使用文章标签,避免相册再单独维护一套标签。
+func syncGalleryTagsForArticle(articleId int) {
+	gallery, _ := new(Gallery).GetGalleryByArticleId(articleId)
+	if gallery.Id == 0 {
+		return
+	}
+	tagIds := make([]int, 0)
+	for _, rel := range new(RelationArticleTags).GetArticleTags([]int{articleId}) {
+		tagIds = append(tagIds, rel.TagId)
+	}
+	if err := new(Gallery).ReplaceTags(gallery.Id, tagIds); err != nil {
+		lib.Logf("sync article gallery tags err", "%v", err)
+	}
+}
+
 // saveGalleryForArticle 在文章保存后同步其关联图集:
 //   - 表单未提交图集字段时,只同步可见范围;
 //   - 标题与图片都为空时删除关联图集;
@@ -87,9 +102,9 @@ func saveGalleryForArticle(c *gin.Context, articleAuthorId int, articleId int, a
 	galleryModel := new(Gallery)
 	rawTitle, hasTitle := c.GetPostForm("galleryTitle")
 	rawImages, hasImages := c.GetPostForm("galleryImages")
-	rawTags, hasTags := c.GetPostForm("galleryTagIds")
-	if !hasTitle && !hasImages && !hasTags {
+	if !hasTitle && !hasImages {
 		galleryModel.SyncArticleVisibility(articleId, visibility)
+		syncGalleryTagsForArticle(articleId)
 		return
 	}
 
@@ -138,10 +153,8 @@ func saveGalleryForArticle(c *gin.Context, articleAuthorId int, articleId int, a
 		lib.Logf("save article gallery err", "%v", err)
 		return
 	}
-	if hasTags && galleryId > 0 {
-		if err := galleryModel.ReplaceTags(galleryId, parseGalleryTagIds(rawTags)); err != nil {
-			lib.Logf("save article gallery tags err", "%v", err)
-		}
+	if galleryId > 0 {
+		syncGalleryTagsForArticle(articleId)
 	}
 }
 
@@ -202,11 +215,14 @@ func (ctrl AdminApiController) GallerySave(c *gin.Context) {
 		respFail(c, errCodeServer, err.Error())
 		return
 	}
-	if raw, ok := c.GetPostForm("tagIds"); ok {
+	if raw, ok := c.GetPostForm("tagIds"); ok && articleId == 0 {
 		if err := new(Gallery).ReplaceTags(galleryId, parseGalleryTagIds(raw)); err != nil {
 			respFail(c, errCodeServer, "保存相册标签失败")
 			return
 		}
+	}
+	if articleId > 0 {
+		syncGalleryTagsForArticle(articleId)
 	}
 	respOK(c, gin.H{"galleryId": galleryId})
 }
