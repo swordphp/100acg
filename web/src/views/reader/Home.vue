@@ -75,7 +75,7 @@ onMounted(() => {
             </div>
             <div v-if="it.article.brief" class="post-brief">{{ it.article.brief }}</div>
           </router-link>
-          <GalleryFanCard v-else :gallery="it.gallery" />
+          <GalleryFanCard v-else :gallery="it.gallery" class="feed-gallery" />
         </template>
       </div>
       <p v-if="!items.length" class="empty">{{ $t('reader.noArticles') }}</p>
@@ -90,6 +90,40 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.feed-grid { align-items: start; }
-.feed-grid .post-card { align-self: start; }
+/* 混合流:文章卡占 1 行,相册卡跨 2 行(约两倍高);dense 回填,避免中间留空 */
+.feed-grid {
+  align-items: stretch;
+  grid-auto-flow: row dense;
+  grid-auto-rows: 154px;
+}
+.feed-grid .post-card {
+  height: 100%;
+  padding: 16px 18px;
+}
+.feed-grid .post-card h2 {
+  font-size: 17px;
+  margin-bottom: 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.feed-grid .post-card .post-meta {
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.feed-grid .post-card .post-brief {
+  font-size: 14px;
+  -webkit-line-clamp: 2;
+}
+.feed-grid .feed-gallery {
+  grid-row: span 2;
+  height: 100%;
+  max-width: 100%;
+  margin: 0;
+}
+@media (max-width: 720px) {
+  .feed-grid { grid-auto-rows: auto; }
+  .feed-grid .feed-gallery { grid-row: auto; height: 250px; }
+}
 </style>
