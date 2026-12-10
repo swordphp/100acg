@@ -52,7 +52,7 @@ onMounted(() => {
     </div>
   </section>
 
-  <WaveDivider />
+  <WaveDivider compact />
 
   <section class="section">
     <div class="section-head">
