@@ -268,6 +268,7 @@ func autoMigrate(db *gorm.DB) {
 		&Article{},
 		&Gallery{},
 		&GalleryImage{},
+		&GalleryTag{},
 		&Album{},
 		&Tags{},
 		&Setting{},

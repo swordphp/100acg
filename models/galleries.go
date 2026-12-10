@@ -20,6 +20,7 @@ type Gallery struct {
 	CreateTime  time.Time      `gorm:"column:createTime" json:"createTime"`
 	UpdateTime  time.Time      `gorm:"column:updateTime" json:"updateTime"`
 	Images      []GalleryImage `gorm:"foreignKey:GalleryId" json:"images"`
+	Tags        []Tags         `gorm:"-" json:"tags"`
 }
 
 func (Gallery) TableName() string {
@@ -36,6 +37,109 @@ type GalleryImage struct {
 
 func (GalleryImage) TableName() string {
 	return "happyblog_tblGalleryImage"
+}
+
+// GalleryTag 相册与标签的关联表。
+type GalleryTag struct {
+	GalleryId int `gorm:"column:galleryId;primaryKey" json:"galleryId"`
+	TagId     int `gorm:"column:tagId;primaryKey" json:"tagId"`
+}
+
+func (GalleryTag) TableName() string {
+	return "happyblog_tblGalleryTag"
+}
+
+// loadGalleryTags 批量为相册补充标签(相册列表/详情共用,避免 N+1 查询)。
+func loadGalleryTags(rows []Gallery) {
+	if len(rows) == 0 {
+		return
+	}
+	ids := make([]int, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.Id)
+	}
+	var links []GalleryTag
+	if err := ConnInstance.Where("galleryId in ?", ids).Find(&links).Error; err != nil {
+		Logf("get gallery tags err", "%v", err)
+		return
+	}
+	if len(links) == 0 {
+		return
+	}
+	tagIds := make([]int, 0, len(links))
+	for _, l := range links {
+		tagIds = append(tagIds, l.TagId)
+	}
+	var tags []Tags
+	if err := ConnInstance.Where("id in ?", tagIds).Order("id ASC").Find(&tags).Error; err != nil {
+		Logf("get gallery tag names err", "%v", err)
+		return
+	}
+	tagById := make(map[int]Tags, len(tags))
+	for _, t := range tags {
+		tagById[t.Id] = t
+	}
+	pos := make(map[int]int, len(rows))
+	for i, r := range rows {
+		pos[r.Id] = i
+	}
+	for _, l := range links {
+		t, ok := tagById[l.TagId]
+		if !ok {
+			continue
+		}
+		i, ok := pos[l.GalleryId]
+		if !ok {
+			continue
+		}
+		rows[i].Tags = append(rows[i].Tags, t)
+	}
+}
+
+// findGalleries 执行查询并补充相册标签。
+func findGalleries(q *gorm.DB) (rows []Gallery, err error) {
+	err = q.Find(&rows).Error
+	if err == nil {
+		loadGalleryTags(rows)
+	}
+	return
+}
+
+// findGallery 查询单个相册并补充标签。
+func findGallery(q *gorm.DB) (row Gallery, err error) {
+	if err = q.First(&row).Error; err != nil {
+		return
+	}
+	rows := []Gallery{row}
+	loadGalleryTags(rows)
+	return rows[0], nil
+}
+
+// ReplaceTags 用新的标签集合整体替换相册标签(只保留真实存在的标签)。
+func (model Gallery) ReplaceTags(galleryId int, tagIds []int) error {
+	return ConnInstance.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("galleryId = ?", galleryId).Delete(&GalleryTag{}).Error; err != nil {
+			return err
+		}
+		if len(tagIds) == 0 {
+			return nil
+		}
+		var exist []int
+		if err := tx.Model(&Tags{}).Where("id in ?", tagIds).Pluck("id", &exist).Error; err != nil {
+			return err
+		}
+		seen := make(map[int]bool, len(exist))
+		for _, tid := range exist {
+			if tid <= 0 || seen[tid] {
+				continue
+			}
+			seen[tid] = true
+			if err := tx.Create(&GalleryTag{GalleryId: galleryId, TagId: tid}).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // preloadImages 统一按 sort、id 顺序加载图集图片
@@ -62,7 +166,7 @@ func (Gallery) GetGalleriesForViewer(viewer ArticleViewer, limit int) (rows []Ga
 	if limit > 0 {
 		q = q.Limit(limit)
 	}
-	err = q.Order("updateTime DESC, id DESC").Find(&rows).Error
+	rows, err = findGalleries(q.Order("updateTime DESC, id DESC"))
 	if err != nil {
 		Logf("get galleries err", "%v", err)
 	}
@@ -71,22 +175,20 @@ func (Gallery) GetGalleriesForViewer(viewer ArticleViewer, limit int) (rows []Ga
 
 // GetGalleryForViewer 返回读者可见的单个图集。
 func (Gallery) GetGalleryForViewer(viewer ArticleViewer, id int) (row Gallery, err error) {
-	err = viewerGalleryQuery(viewer).Where("id = ?", id).First(&row).Error
-	return
+	return findGallery(viewerGalleryQuery(viewer).Where("id = ?", id))
 }
 
 // GetGalleriesByArticleForViewer 返回某篇文章下读者可见的图集。
 func (Gallery) GetGalleriesByArticleForViewer(viewer ArticleViewer, articleId int) (rows []Gallery, err error) {
-	err = viewerGalleryQuery(viewer).
+	return findGalleries(viewerGalleryQuery(viewer).
 		Where("articleId = ?", articleId).
-		Order("id ASC").Find(&rows).Error
-	return
+		Order("id ASC"))
 }
 
 // GetAllGalleries 后台图集列表(包含全部图片与可见范围)。
 func (Gallery) GetAllGalleries() (rows []Gallery, err error) {
-	err = ConnInstance.Preload("Images", preloadImages).
-		Order("updateTime DESC, id DESC").Find(&rows).Error
+	rows, err = findGalleries(ConnInstance.Preload("Images", preloadImages).
+		Order("updateTime DESC, id DESC"))
 	if err != nil {
 		Logf("get all galleries err", "%v", err)
 	}
@@ -95,9 +197,9 @@ func (Gallery) GetAllGalleries() (rows []Gallery, err error) {
 
 // GetGalleriesByAuthor 返回某成员自己的全部相册(含关联文章的相册),供成员中心管理。
 func (Gallery) GetGalleriesByAuthor(authorId int) (rows []Gallery, err error) {
-	err = ConnInstance.Preload("Images", preloadImages).
+	rows, err = findGalleries(ConnInstance.Preload("Images", preloadImages).
 		Where("authorId = ?", authorId).
-		Order("updateTime DESC, id DESC").Find(&rows).Error
+		Order("updateTime DESC, id DESC"))
 	if err != nil {
 		Logf("get galleries by author err", "%v", err)
 	}
@@ -106,16 +208,14 @@ func (Gallery) GetGalleriesByAuthor(authorId int) (rows []Gallery, err error) {
 
 // GetGalleryByArticleId 返回某篇文章关联的图集(供文章编辑回显,不做过可见性过滤)。
 func (Gallery) GetGalleryByArticleId(articleId int) (row Gallery, err error) {
-	err = ConnInstance.Preload("Images", preloadImages).
+	return findGallery(ConnInstance.Preload("Images", preloadImages).
 		Where("articleId = ?", articleId).
-		Order("id DESC").First(&row).Error
-	return
+		Order("id DESC"))
 }
 
 // GetGalleryInfo 按 ID 返回图集(后台编辑使用,不做过可见性过滤)。
 func (Gallery) GetGalleryInfo(id int) (row Gallery, err error) {
-	err = ConnInstance.Preload("Images", preloadImages).First(&row, id).Error
-	return
+	return findGallery(ConnInstance.Preload("Images", preloadImages).Where("id = ?", id))
 }
 
 // SaveGallery 新建或更新图集,并整体替换图片列表。
@@ -170,10 +270,13 @@ func (model Gallery) ReplaceImages(galleryId int, urls []string) error {
 	})
 }
 
-// RemoveGallery 删除图集及其图片。
+// RemoveGallery 删除图集及其图片与标签关联。
 func (model Gallery) RemoveGallery(id int) {
 	if err := ConnInstance.Where("galleryId = ?", id).Delete(&GalleryImage{}).Error; err != nil {
 		Logf("remove gallery images err", "%v", err)
+	}
+	if err := ConnInstance.Where("galleryId = ?", id).Delete(&GalleryTag{}).Error; err != nil {
+		Logf("remove gallery tags err", "%v", err)
 	}
 	if err := ConnInstance.Delete(&Gallery{}, id).Error; err != nil {
 		Logf("remove gallery err", "%v", err)

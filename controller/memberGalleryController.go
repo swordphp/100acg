@@ -80,6 +80,12 @@ func (ctrl MemberController) SaveGallery(c *gin.Context) {
 		respFail(c, errCodeServer, "保存相册失败,请稍后再试")
 		return
 	}
+	if raw, ok := c.GetPostForm("tagIds"); ok {
+		if err := new(Gallery).ReplaceTags(galleryId, parseGalleryTagIds(raw)); err != nil {
+			respFail(c, errCodeServer, "保存相册标签失败")
+			return
+		}
+	}
 	respOK(c, gin.H{"galleryId": galleryId})
 }
 

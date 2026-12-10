@@ -28,7 +28,7 @@ const quillToolbar = [
   ['clean'],
 ]
 
-const f = reactive({ id: 0, title: '', uri: '', content: '', describe: '', tagIds: [], allowComment: 1, visibility: 'member', galleryTitle: '', galleryDescription: '', galleryImages: [] })
+const f = reactive({ id: 0, title: '', uri: '', content: '', describe: '', tagIds: [], allowComment: 1, visibility: 'member', galleryTitle: '', galleryDescription: '', galleryImages: [], galleryTagIds: [] })
 const galleryUploading = ref(false)
 const preview = computed(() => marked.parse(f.content || ''))
 
@@ -49,6 +49,7 @@ async function load() {
       f.galleryTitle = g.title || ''
       f.galleryDescription = g.description || ''
       f.galleryImages = (g.images || []).map((i) => (typeof i === 'string' ? i : i.url))
+      f.galleryTagIds = (g.tags || []).map((tag) => tag.id)
       mode.value = info.contentType === 'html' ? 'rich' : 'markdown'
       tagsList.value = data.tagsList || []
       f.tagIds = (data.relationTagsIds ? String(data.relationTagsIds).split(',') : [])
@@ -67,6 +68,12 @@ function toggleTag(id) {
   const i = f.tagIds.indexOf(id)
   if (i >= 0) f.tagIds.splice(i, 1)
   else f.tagIds.push(id)
+}
+
+function toggleGalleryTag(id) {
+  const i = f.galleryTagIds.indexOf(id)
+  if (i >= 0) f.galleryTagIds.splice(i, 1)
+  else f.galleryTagIds.push(id)
 }
 
 function switchMode(target) {
@@ -103,6 +110,7 @@ async function save(pub) {
       galleryTitle: f.galleryTitle,
       galleryDescription: f.galleryDescription,
       galleryImages: JSON.stringify(f.galleryImages),
+      galleryTagIds: f.galleryTagIds.join(','),
     })
     router.push('/member')
   } catch (e) {
@@ -217,6 +225,21 @@ onMounted(load)
         <div v-for="(u, i) in f.galleryImages" :key="u + i" class="gallery-thumb">
           <img :src="u" alt="" />
           <button type="button" @click="removeGalleryImage(i)">×</button>
+        </div>
+      </div>
+      <div v-if="tagsList.length" style="margin-top:10px">
+        <div class="muted" style="font-size:13px;margin-bottom:6px">{{ $t('memberEdit.galleryTags') }}</div>
+        <div class="tag-pills">
+          <button
+            v-for="tag in tagsList"
+            :key="tag.id"
+            type="button"
+            class="tag-pill"
+            :class="{ on: f.galleryTagIds.includes(tag.id) }"
+            @click="toggleGalleryTag(tag.id)"
+          >
+            {{ tag.tagName }}
+          </button>
         </div>
       </div>
     </div>
