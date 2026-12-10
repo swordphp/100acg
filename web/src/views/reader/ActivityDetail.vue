@@ -227,9 +227,9 @@ onMounted(async () => {
         <span>{{ $t('reader.activity.workCount', { n: works.length }) }}</span>
       </div>
       <div class="deadline-row">
-        <span>{{ $t('reader.activity.signupEnd') }}:{{ fmtDate(deadlines.signupEnd, true) }}</span>
-        <span>{{ $t('reader.activity.submitEnd') }}:{{ fmtDate(deadlines.submitEnd, true) }}</span>
-        <span>{{ $t('reader.activity.voteEnd') }}:{{ fmtDate(deadlines.voteEnd, true) }}</span>
+        <span>{{ $t('reader.activity.signupEnd') }}: {{ fmtDate(deadlines.signupEnd, true) }}</span>
+        <span>{{ $t('reader.activity.submitEnd') }}: {{ fmtDate(deadlines.submitEnd, true) }}</span>
+        <span>{{ $t('reader.activity.voteEnd') }}: {{ fmtDate(deadlines.voteEnd, true) }}</span>
       </div>
       <hr />
       <div class="article-content" v-html="contentHtml"></div>
@@ -315,7 +315,7 @@ onMounted(async () => {
       <p v-if="phase === 'vote'" class="muted panel-hint">{{ $t('reader.activity.voteHint') }}</p>
     </section>
 
-    <section v-if="auth.isLoggedIn()" class="activity-panel">
+    <section v-if="auth.isLoggedIn() && (signedUp || (state && state.canSignup))" class="activity-panel">
       <template v-if="signedUp">
         <h2>{{ myWork ? $t('reader.activity.submitEditTitle') : $t('reader.activity.submitTitle') }}</h2>
         <p class="muted panel-hint">{{ $t('reader.activity.submitHint') }}</p>
@@ -377,12 +377,6 @@ onMounted(async () => {
         <p class="muted panel-hint">{{ $t('reader.activity.submitNeedSignup') }}</p>
       </template>
     </section>
-
-    <section v-else class="activity-panel">
-      <p class="muted">
-        <router-link :to="loginLink">{{ $t('reader.activity.loginToSignup') }}</router-link>
-      </p>
-    </section>
   </template>
 </template>
 
@@ -417,7 +411,7 @@ onMounted(async () => {
   color: var(--accent); border: 1px solid var(--accent); background: rgba(130,130,200,.10);
 }
 .notice { color: var(--accent); font-size: 13px; margin: 12px 0 0; }
-.work-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 16px; }
+.work-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 16px; }
 .work-card {
   display: flex; flex-direction: column; border: 1px solid var(--border);
   border-radius: 14px; overflow: hidden; background: var(--bg-soft, var(--card));
