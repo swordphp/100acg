@@ -156,6 +156,7 @@ func SeedArticles(webConf map[string]string) {
 			Brief:     "100ACG 是一个不走寻常路的动漫社团,一起追番、观影、创作、逛展。",
 			PubStatus: 1,
 			AuthorId:  authorId,
+			AllowComment: 1,
 			Content:   sampleWelcome,
 		},
 		{
@@ -164,6 +165,7 @@ func SeedArticles(webConf map[string]string) {
 			Brief:     "从注册验证到发帖、评论、参加活动,新成员看这一篇就够了。",
 			PubStatus: 1,
 			AuthorId:  authorId,
+			AllowComment: 1,
 			Content:   sampleJoinGuide,
 		},
 	}

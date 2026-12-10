@@ -28,7 +28,7 @@ const quillToolbar = [
   ['clean'],
 ]
 
-const f = reactive({ id: 0, title: '', uri: '', content: '', describe: '', tagIds: [] })
+const f = reactive({ id: 0, title: '', uri: '', content: '', describe: '', tagIds: [], allowComment: 1 })
 const preview = computed(() => marked.parse(f.content || ''))
 
 async function load() {
@@ -42,6 +42,7 @@ async function load() {
       f.uri = info.uri || ''
       f.content = info.content || ''
       f.describe = info.brief || ''
+      f.allowComment = info.allowComment === 0 ? 0 : 1
       mode.value = info.contentType === 'html' ? 'rich' : 'markdown'
       tagsList.value = data.tagsList || []
       f.tagIds = (data.relationTagsIds ? String(data.relationTagsIds).split(',') : [])
@@ -85,6 +86,7 @@ async function save(pub) {
       tags: f.tagIds.map((x) => Number(x)).filter((x) => x > 0).join(','),
       pubStatus: pub != null ? pub : 1,
       albumId: -1,
+      allowComment: f.allowComment,
     })
     router.push('/member')
   } catch (e) {
@@ -161,6 +163,14 @@ onMounted(load)
     <div class="field">
       <label>{{ $t('memberEdit.brief') }}</label>
       <textarea v-model="f.describe" class="input" style="min-height:70px"></textarea>
+    </div>
+
+    <div class="field">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input v-model="f.allowComment" type="checkbox" :true-value="1" :false-value="0" />
+        {{ $t('memberEdit.allowComment') }}
+      </label>
+      <span class="muted" style="font-size:13px">{{ $t('memberEdit.allowCommentHint') }}</span>
     </div>
 
     <div class="field">
