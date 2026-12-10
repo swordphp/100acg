@@ -64,6 +64,7 @@ export const api = {
   memberArticleSave: (data) => call(http.post('/api/member/article/save', form(data))),
   memberArticleRemove: (id) => call(http.post('/api/member/article/remove', form({ id }))),
   memberTags: () => call(http.get('/api/member/tags')),
+  memberAvatarPresets: () => call(http.get('/api/member/avatar-presets')),
   memberGalleries: () => call(http.get('/api/member/galleries')),
   memberGalleryEdit: (id) => call(http.get(`/api/member/gallery/${id}`)),
   memberGallerySave: (data) => call(http.post('/api/member/gallery/save', form(data))),

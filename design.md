@@ -1,147 +1,313 @@
-# HappyBlog 设计文档
+# 100ACG 社团空间 · 设计文档
 
-> 一个用 Go 编写的开源博客系统。目标:**下载一个二进制文件、浏览器里完成安装即可运行**,
-> 前端(读者端 + 管理后台)内嵌进二进制,默认使用免安装的 SQLite,也支持 MySQL / MariaDB。
+> 面向一个动漫社团的对外站点与成员社区:文章、相册、活动报名/作品/投票、成员墙与邀请码。
+> 单个 Go 二进制 + 内嵌 Vue SPA,SQLite 免安装,图片走七牛 CDN,生产部署在一台低功耗小主机上。
 
-## 1. 项目目的
+本文档描述**当前实现**,不是最初版本的设计稿。历史设计(单机博客、安装向导)仍保留为其中的基础设施部分。
 
-- 练手 Go 工程化(Gin + GORM)并产出一个可实际使用的开源博客。
-- 面向自部署用户:**开箱即用**,不依赖外置数据库、不要求用户手写配置文件。
-- 前后端分离的开发体验 + 单文件分发的部署体验。
+---
+
+## 1. 定位与范围
+
+- 对外:未登录访客可以看公开文章、公开相册、活动与成员墙。
+- 对内:持邀请码注册的社团成员可以写文章、建相册、评论、报名活动、交作品、投票。
+- 管理:管理员在 `/admin` 管理文章、标签、专辑、相册、活动、用户与站点配置。
+
+非目标:多租户、全文搜索、评论楼中楼、实时通知。站点的约束是「小主机 + frp 隧道」,
+因此所有设计都优先考虑**首屏体积、图片流量与运维简单**。
+
+---
 
 ## 2. 总体架构
 
 ```
-          浏览器
-            │
-   ┌────────┴─────────┐
-   │  单个 Go 二进制   │
-   │  (Gin HTTP :8888) │
-   │                   │
-   │  ├─ /            读者端 SPA (Vue)        ┐
-   │  ├─ /admin       管理端 SPA (Vue+ElementPlus) ├ 同一套 SPA,go:embed 内嵌 web/dist
-   │  ├─ /spa/*       前端静态资源            ┘
-   │  ├─ /api/*       读者端公开接口 (只读)
-   │  ├─ /admin/api/* 管理端接口 (会话鉴权)
-   │  ├─ /api/install 安装向导接口
-   │  └─ /assets/*    本地上传的图片
-   │                   │
-   │  GORM ── SQLite(默认,纯 Go,无 CGO) / MySQL
-   └───────────────────┘
+浏览器
+   │
+   ├── /                读者端 SPA (Vue 3, 轻量 CSS)
+   ├── /member          成员中心 SPA
+   ├── /admin           管理端 SPA (Vue 3 + Element Plus, 异步分包)
+   ├── /spa/*           go:embed 进二进制的 web/dist
+   │
+   ▼
+Gin HTTP 服务 (默认 :8888, FRP 反代)
+   │
+   ├── /api/*           读者公开接口 + 登录 / 注册 / 成员接口 / 上传票据
+   ├── /admin/api/*     管理端接口 (会话 + 角色鉴权)
+   ├── /assets/*        本地存储兜底时上传的图片
+   ├── /api/install*    安装向导
+   │
+   ├── GORM ── SQLite (默认, 纯 Go, 无 CGO) / MySQL
+   └── 七牛云 OSS + CDN (浏览器直传)
 ```
 
-- **一套 SPA 覆盖读者端与管理端**,由 Vue Router 按路径区分;构建产物 `web/dist` 通过 `go:embed` 打进二进制。
-- 后端只提供 JSON 接口 + 托管内嵌的前端资源,不再做服务端模板渲染。
-- 启动流程解耦:不在包级 `init()` 里连库,而是由 `main` / 安装向导在配置就绪后显式 `Bootstrap`。
+- **一套 SPA 覆盖读者端、成员中心与后台**,Vue Router 按路径分区;后台与富文本编辑器异步分包,
+  避免把 Element Plus / Quill 塞进读者端首屏。
+- 后端只输出 JSON 与内嵌静态资源,不做服务端模板。
+- 启动时的初始化(`Bootstrap`)与包级 `init()` 解耦:未安装也能起服务进入安装向导。
+
+### 2.1 部署形态
+
+生产环境是一台迷你主机(`acg@192.168.137.2`),服务以 systemd 单元 `100acg` 运行:
+
+- 二进制:`/opt/100acg/happyblog`,工作目录 `/data/100acg`
+- 配置:`/data/100acg/configs/webconfig.yaml`
+- SQLite:`/data/100acg/happyblog.db`
+- 对外经 SakuraFrp 隧道暴露,桌面端通常通过 SSH 隧道 `127.0.0.1:18080` 访问
+- 发布方式:本地 `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build`(前端先 `npm run build`)
+  → `scp` 到服务器 → `sudo install` → `systemctl restart 100acg`
+
+因为前端已 `go:embed`,**发布一个二进制就等于发布整个站点**;`web/dist` 必须提交进仓库。
+
+---
 
 ## 3. 技术栈
 
 | 层 | 选型 |
 | --- | --- |
-| Web 框架 | Go 1.25 + [Gin](https://github.com/gin-gonic/gin) |
-| ORM | GORM v2 |
-| 数据库 | SQLite(`glebarez/sqlite`,纯 Go 免 CGO,默认)/ MySQL / MariaDB |
-| 配置 | Viper,配置文件 `configs/webconfig.yaml`(由安装向导生成) |
-| 会话 | `gin-contrib/sessions`(cookie store)+ `patrickmn/go-cache` 缓存用户信息 |
-| 前端 | Vite + Vue 3 + Vue Router + Pinia |
-| 后台 UI | Element Plus |
-| 国际化 | vue-i18n(中/英,localStorage 持久化) |
-| Markdown | 前端 `marked`(读者端展示 + 后台编辑实时预览) |
-| 图片存储 | 本地磁盘(默认)/ 七牛云 OSS,由 `storage.driver` 切换 |
+| 语言 / 框架 | Go 1.26 + Gin |
+| ORM / 数据库 | GORM v2;SQLite(`glebarez/sqlite`,默认)/ MySQL / MariaDB |
+| 配置 | Viper,`configs/webconfig.yaml` |
+| 会话 | `gin-contrib/sessions`(cookie store)+ 用户信息内存缓存 |
+| 前端 | Vite + Vue 3 `<script setup>` + Vue Router + Pinia |
+| 后台 UI | Element Plus(仅管理端) |
+| 富文本 | Quill(按需加载) |
+| Markdown | `marked`(编辑预览与读者端渲染) |
+| 国际化 | vue-i18n 中 / 英,localStorage 持久化 |
+| 图片 | 七牛云对象存储 + CDN;本地磁盘为兜底 |
 | RSS | `gorilla/feeds` |
-| 日志 | logrus + file-rotatelogs |
+| 日志 | logrus + 轮转 |
+
+---
 
 ## 4. 目录结构
 
 ```
-happyblog/
-├── main.go            入口:装载各路由(Static/Install/Admin/Api/Spa)
-├── embed.go           go:embed web/dist(内嵌前端产物)
-├── router/            路由:Static(上传文件)/Admin(后台接口)/Api(公开接口)/Spa(SPA 兜底)
-├── controller/        控制器 + response.go(统一返回体 respOK/respFail)
-├── models/            数据模型与查询;base.go 负责选库、自动建表、seed 管理员/示例文章
-├── library/           配置读取、安装(install.go)、上传、日志、字符串工具
-├── middleware/        后台鉴权、安装校验、访问日志
-├── web/               前端工程(Vite + Vue 3)
+100acg/
+├── main.go                 入口:装配路由、监听端口
+├── embed.go                go:embed web/dist
+├── router/                 Static / Install / Admin / Api / Spa 路由注册
+├── controller/             控制器 + response.go(respOK/respFail)
+│   ├── articleApi.go       读者端文章接口、可见性过滤入口
+│   ├── publicApi.go        公开接口:feed、相册、活动、作品、成员…
+│   ├── galleryController.go           相册保存、文章内嵌相册同步、公开相册接口
+│   ├── memberGalleryController.go     成员独立相册管理
+│   ├── memberController.go            成员中心:我的文章、标签、头像预设…
+│   ├── adminApiController.go          后台接口、文章保存核心逻辑
+│   └── uploadController.go            七牛直传票据
+├── models/                 模型与查询;base.go 选库、AutoMigrate
+├── library/                配置、安装、七牛上传、预置头像清单、工具
+├── middleware/             会话用户缓存、成员鉴权、gzip、访问日志
+├── web/
 │   ├── src/
-│   │   ├── views/reader   读者端页面
-│   │   ├── views/admin    后台页面
-│   │   ├── layouts        ReaderLayout / AdminLayout
-│   │   ├── i18n           zh.js / en.js / index.js
-│   │   ├── api            统一 axios 接口层
-│   │   └── stores         Pinia(auth / site)
-│   └── dist/          构建产物(被二进制内嵌,需提交)
-├── configs/           配置模板与多语言(历史遗留的后台菜单翻译)
-├── Dockerfile / docker-compose.yml / Makefile / .github/workflows
+│   │   ├── views/reader    首页 feed、文章、相册、活动、成员墙、关于
+│   │   ├── views/member    个人资料、写文章、美图(可能)们
+│   │   ├── views/admin     后台各管理页
+│   │   ├── components      GalleryFanCard、连击卡片、主题/语言切换…
+│   │   ├── utils/qiniu.js        浏览器直传七牛
+│   │   ├── utils/imageCompress.js 前端图片压缩(≤1MB)
+│   │   ├── api/index.js    统一接口层(axios)
+│   │   ├── i18n            zh.js / en.js
+│   │   └── styles/reader.css
+│   └── dist/               构建产物(提交)
+├── createTable.sql         人工可读的 MySQL 建表参考
+└── configs/                webconfig 模板与语言文件
 ```
 
-## 5. 安装与启动流程
+---
 
-1. 二进制启动时检查 `configs/webconfig.yaml` 是否存在(`IsInstalled`)。
-2. **未安装**:直接起服务;前端 SPA 调 `/api/install/status` 得知未安装,进入**安装向导**。
-3. 安装向导(`POST /api/install`)写配置(自动生成 salt/sessionsecret)→ `LoadConfig` →
-   `Bootstrap`(连库、建表、建目录、初始化存储与会话缓存)→ **seed 默认管理员 + 两篇示例文章**。
-   全程无需重启。
-4. **已安装**:`main` 启动时即 `Bootstrap`,正常进入读者端/后台。
+## 5. 安装与启动
 
-数据库表由 GORM `AutoMigrate` 自动创建;SQLite 数据落在单文件(默认 `./happyblog.db`)。
+1. 启动时检查 `configs/webconfig.yaml` 是否存在。
+2. **未安装**:照常起服务;SPA 请求 `/api/install/status` 后进入安装向导。
+3. `POST /api/install` 写配置(生成 salt / session secret)→ `LoadConfig` → `Bootstrap`:
+   连库、`AutoMigrate`、建运行目录、初始化存储与会话缓存、seed 管理员与示例内容,无需重启。
+4. **已安装**:`main` 直接 `Bootstrap` 后进入正常路由。
+
+数据表全部由 GORM `AutoMigrate` 维护;`createTable.sql` 仅作为 MySQL 的参考 DDL。
+
+---
 
 ## 6. 数据模型
 
-| 模型 | 表名 | 说明 |
+| 模型 | 表 | 说明 |
 | --- | --- | --- |
-| User | `happyblog_tblUser` | 用户/管理员,密码存 `md5(明文 + salt)` |
-| Article | `happyblog_tblArticle` | 文章,含发布状态、独立页面标记、简介、别名 |
-| Tag | `happyblog_tblTag` | 标签 |
-| Album | `happyblog_tblAlbum` | 专辑,含公开标记与文章计数 |
-| Setting | `happyblog_settings` | 按分组的键值配置项 |
-| RelationArticleAlbums | `happyblog_tblAlbumRe` | 文章 ↔ 专辑 关联 |
+| User | `happyblog_tblUser` | 成员/管理员;密码 `md5(明文 + salt)`;昵称、头像、一句话标签 |
+| Article | `happyblog_tblArticle` | 文章:正文(Markdown/HTML)、简介、别名、独立页面、评论开关、`visibility` |
+| Tags | `happyblog_tblTag` | 全站唯一标签表,文章与相册共用 |
+| Album | `happyblog_tblAlbum` | **专辑**(文章合集),与照片无关 |
+| Gallery | `happyblog_tblGallery` | **相册**(照片集合);`articleId=0` 为独立相册,`>0` 挂在文章下 |
+| GalleryImage | `happyblog_tblGalleryImage` | 相册图片:`galleryId`、`url`、`sort` |
+| GalleryTag | `happyblog_tblGalleryTag` | 相册 ↔ 标签 关联 |
+| Comment | `happyblog_tblComment` | 文章评论 |
+| Activity | `happyblog_tblActivity` | 活动:报名 / 提交 / 投票截止时间、Markdown 正文 |
+| ActivitySignup | `happyblog_tblActivitySignup` | 活动报名,每人每活动一条 |
+| ActivityWork | `happyblog_tblActivityWork` | 活动作品,每人每活动一件,含封面、链接、介绍 |
+| ActivityVote | `happyblog_tblActivityVote` | 每人每活动一票,可改投,不能投自己 |
+| InviteCode | `happyblog_tblInviteCode` | 注册邀请码,创建者每天上限 5 个,注册成功即失效 |
 | RelationArticleTags | `happyblog_tblTagRe` | 文章 ↔ 标签 关联 |
+| RelationArticleAlbums | `happyblog_tblAlbumRe` | 文章 ↔ 专辑 关联 |
+| Setting | `happyblog_settings` | 后台可编辑的分组键值配置 |
 
-- 文章与专辑是「一对多归属」;文章与标签是「多对多」。
-- 专辑的文章计数在文章新增/修改/删除时同步维护。
-- 站点基础信息(名称/简介/地址)存在**配置文件**而非 Setting 表,可在后台实时修改并热更新内存。
+命名注意:**相册(Gallery)= 照片;专辑(Album)= 文章合集**。代码注释里仍残留少量「图集」旧称。
+
+### 6.1 文章可见性
+
+`visibility` 取值 `public | member | private`,空值按 `member` 处理(`IFNULL(NULLIF(...))` 兜底旧数据):
+
+| 读者 | 可见范围 |
+| --- | --- |
+| 未登录 | `public` |
+| 已登录成员 | `public` + `member` |
+| 作者本人 / 管理员 | 全部,含 `private` |
+
+所有公开查询(文章列表、详情、feed、标签、RSS、评论列表)统一经过 `ArticleViewer` 过滤,
+避免某个接口漏掉条件。**关联文章的相册可见性跟随文章**,并在查询时要求文章已发布。
+
+### 6.2 标签与相册的关系
+
+- 文章与相册都从同一张标签表 `happyblog_tblTag` 取标签,标签只在后台统一维护。
+- 关联文章的相册**不单独选标签**:文章保存时把文章标签同步给相册;清空文章标签也会清空相册标签。
+- 独立相册在成员「美图(可能)们」或后台相册页从同一标签列表中选择。
+
+---
 
 ## 7. 接口设计
 
-统一返回体(`controller/response.go` 的 `respOK` / `respFail`):
+统一返回体:
 
 ```json
 { "errNo": 0, "errMsg": "success", "data": {} }
 ```
 
-`errNo` 约定:`0` 成功,`10` 参数错误,`401` 未登录,`404` 不存在,`500` 服务端错误。
+`errNo`:0 成功,10 参数错误,401 未登录,404 不存在,500 服务端错误。
 
-- **安装**(未安装可用):`GET /api/install/status`、`POST /api/install`
-- **读者端公开只读**(未安装返回 409):`/api/siteinfo`、`/api/article/list/:page`、
-  `/api/article/info/:id`、`/api/tags`、`/api/tag/:id/articles`、`/api/albums/:page`、
-  `/api/album/:id`、`/api/rss`
-- **管理端**(会话鉴权,`/admin/api`):登录/登出/me、文章列表与编辑/保存/删除、
-  标签增删查、专辑增改查、用户列表、配置项增删改查、**网站基础信息读写(`/siteconfig`)**、图片上传
+### 7.1 公开 / 读者
 
-## 8. 前端设计
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/feed/:page` | 首页混合流:文章与相册按更新时间混排,每页 10 条 |
+| GET | `/api/article/list/:page` | 文章分页 |
+| GET | `/api/article/info/:id` | 文章详情(含标签、专辑、本文相册) |
+| GET | `/api/tags` / `/api/tag/:id/articles` | 标签与标签下文章 |
+| GET | `/api/albums/:page` / `/api/album/:id` | 专辑(文章合集) |
+| GET | `/api/galleries` / `/api/gallery/:id` | 相册列表 / 详情(含图片、标签) |
+| GET | `/api/activities` / `/api/activity/:id` | 活动列表 / 详情(含作品与票数) |
+| GET | `/api/activity-work/:id` | 作品落地页 |
+| GET | `/api/comments/article/:id` | 文章评论 |
+| GET | `/api/members` | 成员墙 |
+| GET | `/api/rss` | RSS 2.0(仅公开文章) |
 
-- **单 SPA 双区**:读者端(轻量、纯 CSS)与后台(Element Plus)共用一个 Vite 工程;
-  后台路由异步分包,Element Plus 全局注册。
-- **路由守卫**:访问需登录的后台路由时,先确认已安装(否则跳安装向导)、再确认登录态。
-- **状态**:Pinia 管理登录用户(auth)与站点信息(site)。
-- **接口层**:`src/api` 统一封装(axios + 同源 cookie),拆包并按 `errNo` 抛错。
-- **国际化**:vue-i18n,中/英全站可切换,右上角切换器,持久化到 localStorage,
-  Element Plus 自带文案随之切换;仅覆盖界面文案,不翻译文章内容。
-- **读者端布局**:页脚粘性贴底;内容容器小屏保持 820px,大屏随视口放宽至最高 1280px。
+### 7.2 认证与成员
 
-## 9. 构建与部署
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/auth/register` | 邀请码注册并登录 |
+| POST | `/api/auth/login` / `logout` | 登录 / 退出 |
+| GET | `/api/auth/me` | 当前用户 |
+| POST | `/api/auth/profile` / `password` | 改资料(昵称、头像、标签)/ 改密码 |
+| GET | `/api/member/tags` | 可用标签 |
+| GET | `/api/member/avatar-presets` | 预置头像列表(七牛 `avatars/anime/` 前缀) |
+| GET/POST | `/api/member/galleries`、`/gallery/:id`、`/gallery/save`、`/gallery/remove` | 成员相册(美图(可能)们) |
+| POST | `/api/member/article/save`、`remove` | 我的文章 |
+| GET | `/api/member/invites`、`POST /invite/generate` | 邀请码 |
+| GET | `/api/upload/token` | 七牛直传票据(成员可用) |
+| POST | `/api/activity/signup` 等 | 报名、作品、投票 |
 
-- 开发期需要 Node(建议 18+)构建前端;最终产物是**自带前端的单个 Go 二进制**。
-- 常用命令:`make build-web`(构建前端)、`make build`(编译二进制)、`make all`(两者)。
-- 本地前端热调:`cd web && npm run dev`(:5173,已把 `/api`、`/admin/api` 代理到 :8888)。
-- 因 SQLite 为纯 Go 驱动(`CGO_ENABLED=0`),可轻松交叉编译多平台单文件。
-- `Dockerfile` 内置 Node 构建阶段 + Go 构建阶段;`.github/workflows/ci.yml` 跑前端构建 + vet/build/test。
+### 7.3 管理端(`/admin/api`,会话 + 管理员角色)
 
-## 10. 关键设计决策
+文章、标签、专辑、相册、活动、用户、系统配置、站点信息、图片转发的完整增删改查。
+文章保存走统一的 `saveArticleCore`,成员与管理端复用同一套校验与副作用(标签、专辑计数、相册同步)。
 
-- **单二进制 + 内嵌前端**:为「下载即跑」服务;`web/dist` 需提交,保证无 Node 环境也能 `go build`。
-- **SQLite 默认 + 纯 Go 驱动**:免外置数据库、免 CGO,降低自部署门槛。
-- **图形化安装向导替代手写配置**:安装信息经表单提交,自动生成密钥与目录。
-- **启动解耦(Bootstrap/Connect)**:未安装也能起服务进入向导,安装后无需重启。
-- **统一返回体**:所有接口走 `respOK`/`respFail`,前后端契约一致。
+---
+
+## 8. 图片存储与上传
+
+### 8.1 直传七牛
+
+1. 前端 `uploadImage(file)` 先调 `/api/upload/token` 拿票据、上传地址与 CDN 域名。
+2. 浏览器用 `FormData` 直接 POST 到七牛上传域名,**不经过小主机**,不消耗 frp 流量。
+3. 失败时回退到后端转发上传(`/admin/api/upload`),本地存储模式也走这里。
+
+七牛票据由 `library/qiniuupload.go` 生成,缓存 2 小时,并带 `fsizeLimit = 1MiB`。
+
+### 8.2 前端压缩
+
+`web/src/utils/imageCompress.js`:
+
+- 原图 ≤1MB 原样上传;超过则用 canvas 重编码,最长边 2560,质量 0.85→0.55 逐级下降,
+  必要时继续缩尺寸,直到 ≤1MiB;PNG/WebP 优先输出 WebP(保留透明通道)。
+- 压缩不到 1MB、或 GIF/SVG 这类无法安全重编码的格式超过 1MB,直接报错,不发请求。
+- 后端转发上传同样校验 1MiB,防止绕过前端。
+
+### 8.3 预置头像
+
+- 仓库根目录的 `anime_avatars_100px/` 由一次性脚本上传到七牛 `avatars/anime/<文件名>`。
+- `library/anime_avatars.go` 内嵌文件名清单;`/api/member/avatar-presets` 结合 CDN 域名返回完整 URL。
+- 成员在个人资料页可从预置头像中点选,或上传本地图片并用内置裁剪框拖动/缩放后上传。
+
+---
+
+## 9. 前端设计
+
+### 9.1 读者端
+
+- 首页 `/api/feed/:page` 混合流:文章卡固定 154px 行高,相册卡跨两行(约 2 倍高),
+  `grid-auto-flow: dense` 回填充空隙。
+- 相册以扇形卡片 `GalleryFanCard` 展示前 6 张,统一 `object-fit: cover`,不等比图片不变形。
+- 相册详情页:标签胶囊、缩略图墙、灯箱(方向键 / Esc)。
+- 双主题(霓虹暗色 / 清爽浅色)与中英切换,存 localStorage。
+- 文章可见性在前端只影响显隐,真正的约束在服务端。
+
+### 9.2 成员中心
+
+- 顶部导航:首页、我的空间、美图(可能)们、简单说两句。
+- 个人资料页左侧锚点子导航(个人资料 / 修改密码 / 邀请码 / 我的文章),只做页内定位;
+  桌面吸顶,移动端变横向条。
+- 头像:预置头像选择 + 上传裁剪(圆形取景、拖动平移、滑杆缩放,导出 320×320 JPEG)。
+- 写文章页**只发布文章**:相册统一在「美图(可能)们」创建,页面仅保留入口提示。
+- 美图(可能)们:独立相册的创建、编辑、排序、删除、标签、可见范围;关联文章的相册只读。
+
+### 9.3 管理端
+
+- Element Plus,菜单:仪表盘、文章、标签、专辑、相册、活动、用户、设置。
+- 文章编辑器支持 Markdown / 富文本切换、头图、专辑、标签、可见范围、评论开关。
+- 管理员可在文章编辑器内顺手创建关联相册(成员侧不提供该入口)。
+
+### 9.4 国际化与主题
+
+- `web/src/i18n/{zh,en}.js` 覆盖界面文案,不翻译内容。
+- 主题通过 `html[data-theme]` + CSS 变量切换,组件统一使用 `--fg / --card / --border / --accent` 等变量。
+
+---
+
+## 10. 活动:报名、作品、投票
+
+1. **报名期**:登录成员报名,提交截止前且未交作品可以取消。
+2. **提交期**:每人每活动一件作品(标题、封面、链接、介绍),提交后可修改,拿到票或截止后锁定。
+3. **投票期**:每人每活动一票,可改投,不能投自己;票数最高者标记为「票选第一」。
+4. 每件作品有独立落地页 `/activity-work/:id`,便于分享。
+
+状态由三个截止时间推导,不额外存状态机字段。
+
+---
+
+## 11. 关键设计决策
+
+- **单二进制 + 内嵌前端**:下载即运行;`web/dist` 提交进仓库,无 Node 环境也能 `go build`。
+- **SQLite 默认 + 纯 Go 驱动**:免外置数据库、免 CGO,交叉编译简单。
+- **图片直传 + CDN**:小主机与 frp 隧道不适合扛图片流量,上传与访问都绕开主机。
+- **前端压缩到 1MB**:兼顾画质、上传速度与首页加载;服务端票据与转发接口双重兜底。
+- **可见性集中在查询层**:`ArticleViewer` + `visibilityCond`,避免接口各自为政。
+- **相册与文章共用标签**:减少一套标签管理;关联相册自动继承文章标签。
+- **成员与管理员共用保存逻辑**:`saveArticleCore` 统一校验与副作用,差异只在权限。
+- **首页混合流用 dense 网格**:保持时间序的同时减少空洞;窄屏退化为单列。
+
+---
+
+## 12. 已知限制与后续方向
+
+- 相册标签不进公开的标签聚合页(标签页目前只列文章)。
+- 首页相册卡不显示标签;相册标签只在详情页、成员列表与后台可见。
+- 预置头像清单内嵌在二进制里,新增头像需要重新发布。
+- 图片压缩会移除 EXIF(含拍摄方向),必要时可改为保留方向处理后压缩。
+- 静态资源目前由 Go 直接托管,后续可整体上七牛/对象存储进一步降低隧道流量。
