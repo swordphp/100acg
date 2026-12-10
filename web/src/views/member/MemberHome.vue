@@ -491,14 +491,17 @@ async function copyInvite(code) {
 .modal-x:hover { color: var(--fg); }
 .preset-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
-  gap: 10px; overflow-y: auto; padding: 4px 2px 2px;
+  grid-auto-rows: 31px; gap: 10px;
+  overflow-y: auto; padding: 4px 2px 2px;
 }
 .preset-item {
+  position: relative; z-index: 1;
   width: 64px; height: 64px; justify-self: center;
   padding: 0; border-radius: 50%; overflow: hidden;
   border: 2px solid transparent; background: #222; cursor: pointer;
 }
 .preset-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.preset-item:hover, .preset-item.on { z-index: 3; }
 .preset-item:hover { border-color: var(--accent-2); }
 .preset-item.on { border-color: var(--accent); }
 .crop-card { width: min(360px, 100%); }
