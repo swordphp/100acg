@@ -1,84 +1,85 @@
 package router
 
 import (
-    "github.com/gin-contrib/sessions"
-    "github.com/gin-contrib/sessions/cookie"
-    "github.com/gin-gonic/gin"
-    "happyblog/controller"
-    lib "happyblog/library"
-    "happyblog/middleware"
+	"github.com/gin-contrib/sessions"
+	"github.com/gin-contrib/sessions/cookie"
+	"github.com/gin-gonic/gin"
+	"happyblog/controller"
+	lib "happyblog/library"
+	"happyblog/middleware"
 )
 
 // InstallRouter 注册安装向导接口,未安装时也可访问
 func InstallRouter(router *gin.Engine) {
-    router.GET("/api/install/status", controller.CInstall.Status)
-    router.POST("/api/install", controller.CInstall.Install)
+	router.GET("/api/install/status", controller.CInstall.Status)
+	router.POST("/api/install", controller.CInstall.Install)
 }
 
 // ApiRouter 注册读者端公开接口、认证、成员与上传接口
 func ApiRouter(router *gin.Engine) {
-    // 与后台共用同一套会话 cookie(签名密钥一致)
-    secret := lib.SessionSecret()
-    store := cookie.NewStore([]byte(secret))
-    sessionMW := sessions.Sessions("happyBlogSession", store)
+	// 与后台共用同一套会话 cookie(签名密钥一致)
+	secret := lib.SessionSecret()
+	store := cookie.NewStore([]byte(secret))
+	sessionMW := sessions.Sessions("happyBlogSession", store)
 
-    apiGroup := router.Group("/api", middleware.APIInstalledGuard())
-    {
-        article := apiGroup.Group("/article/")
-        {
-            articleApi := new(controller.ArticleApi)
-            article.GET("info/:id", articleApi.ArticleInfo)
-            article.GET("list/:page", articleApi.ArticleList)
-        }
+	apiGroup := router.Group("/api", middleware.APIInstalledGuard())
+	{
+		article := apiGroup.Group("/article/")
+		{
+			articleApi := new(controller.ArticleApi)
+			article.GET("info/:id", articleApi.ArticleInfo)
+			article.GET("list/:page", articleApi.ArticleList)
+		}
 
-        publicApi := new(controller.PublicApi)
-        apiGroup.GET("/siteinfo", publicApi.SiteInfo)
-        apiGroup.GET("/tags", publicApi.Tags)
-        apiGroup.GET("/tag/:id/articles", publicApi.TagArticles)
-        apiGroup.GET("/albums/:page", publicApi.Albums)
-        apiGroup.GET("/album/:id", publicApi.AlbumInfo)
-        apiGroup.GET("/activities", publicApi.Activities)
-        apiGroup.GET("/members", publicApi.Members)
+		publicApi := new(controller.PublicApi)
+		apiGroup.GET("/siteinfo", publicApi.SiteInfo)
+		apiGroup.GET("/tags", publicApi.Tags)
+		apiGroup.GET("/tag/:id/articles", publicApi.TagArticles)
+		apiGroup.GET("/albums/:page", publicApi.Albums)
+		apiGroup.GET("/album/:id", publicApi.AlbumInfo)
+		apiGroup.GET("/activities", publicApi.Activities)
+		apiGroup.GET("/members", publicApi.Members)
 
-        //RSS 订阅
-        apiGroup.GET("/rss", controller.CRss.Rss)
+		//RSS 订阅
+		apiGroup.GET("/rss", controller.CRss.Rss)
 
-        //文章评论(公开只读)
-        apiGroup.GET("/comments/article/:id", controller.CComment.ListByArticle)
+		//文章评论(公开只读)
+		apiGroup.GET("/comments/article/:id", controller.CComment.ListByArticle)
 
-        //认证:登录 / 退出 / 当前用户 / 发验证码 / 注册(公开,需已安装)
-        auth := apiGroup.Group("/auth", sessionMW)
-        {
-            auth.POST("/login", controller.CAuth.Login)
-            auth.POST("/logout", controller.CAuth.Logout)
-            auth.GET("/me", controller.CAuth.Me)
-            auth.POST("/send-code", controller.CAuth.SendCode)
-            auth.POST("/register", controller.CAuth.Register)
+		//认证:登录 / 退出 / 当前用户 / 邀请码注册(公开,需已安装)
+		auth := apiGroup.Group("/auth", sessionMW)
+		{
+			auth.POST("/login", controller.CAuth.Login)
+			auth.POST("/logout", controller.CAuth.Logout)
+			auth.GET("/me", controller.CAuth.Me)
+			auth.POST("/register", controller.CAuth.Register)
 
-            //以下需登录
-            authMember := auth.Group("", middleware.MemberAuth())
-            {
-                authMember.POST("/profile", controller.CAuth.UpdateProfile)
-                authMember.POST("/password", controller.CAuth.UpdatePassword)
-            }
-        }
+			//以下需登录
+			authMember := auth.Group("", middleware.MemberAuth())
+			{
+				authMember.POST("/profile", controller.CAuth.UpdateProfile)
+				authMember.POST("/password", controller.CAuth.UpdatePassword)
+			}
+		}
 
-        //成员接口(需登录)
-        member := apiGroup.Group("/member", sessionMW, middleware.MemberAuth())
-        {
-            member.GET("/articles", controller.CMember.MyArticles)
-            member.GET("/article/edit/:id", controller.CMember.MyArticleEdit)
-            member.POST("/article/save", controller.CMember.SaveArticle)
-            member.POST("/article/remove", controller.CMember.RemoveArticle)
-            member.GET("/tags", controller.CMember.Tags)
-            member.POST("/comment/add", controller.CMember.AddComment)
-            member.POST("/comment/remove", controller.CMember.RemoveComment)
-        }
+		//成员接口(需登录)
+		member := apiGroup.Group("/member", sessionMW, middleware.MemberAuth())
+		{
+			member.GET("/articles", controller.CMember.MyArticles)
+			member.GET("/article/edit/:id", controller.CMember.MyArticleEdit)
+			member.POST("/article/save", controller.CMember.SaveArticle)
+			member.POST("/article/remove", controller.CMember.RemoveArticle)
+			member.GET("/tags", controller.CMember.Tags)
+			member.GET("/invites", controller.CMember.Invites)
+			member.POST("/invite/generate", controller.CMember.GenerateInvite)
+			member.POST("/comment/add", controller.CMember.AddComment)
+			member.POST("/comment/remove", controller.CMember.RemoveComment)
+		}
 
-        //七牛直传票据(需登录)
-        upload := apiGroup.Group("/upload", sessionMW, middleware.MemberAuth())
-        {
-            upload.GET("/token", controller.CUpload.Token)
-        }
-    }
+		//七牛直传票据(需登录)
+		upload := apiGroup.Group("/upload", sessionMW, middleware.MemberAuth())
+		{
+			upload.GET("/token", controller.CUpload.Token)
+		}
+	}
 }

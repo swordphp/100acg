@@ -49,7 +49,6 @@ export const api = {
   authLogin: (email, password) => call(http.post('/api/auth/login', form({ email, password }))),
   authLogout: () => call(http.post('/api/auth/logout')),
   authMe: () => call(http.get('/api/auth/me')),
-  authSendCode: (email) => call(http.post('/api/auth/send-code', form({ email }))),
   authRegister: (data) => call(http.post('/api/auth/register', form(data))),
   authProfile: (data) => call(http.post('/api/auth/profile', form(data))),
   authPassword: (data) => call(http.post('/api/auth/password', form(data))),
@@ -60,6 +59,8 @@ export const api = {
   memberArticleSave: (data) => call(http.post('/api/member/article/save', form(data))),
   memberArticleRemove: (id) => call(http.post('/api/member/article/remove', form({ id }))),
   memberTags: () => call(http.get('/api/member/tags')),
+  memberInvites: () => call(http.get('/api/member/invites')),
+  memberInviteGenerate: () => call(http.post('/api/member/invite/generate')),
   addComment: (articleId, content) => call(http.post('/api/member/comment/add', form({ articleId, content }))),
   removeComment: (id) => call(http.post('/api/member/comment/remove', form({ id }))),
 

@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, ref, onMounted, onUnmounted } from 'vue'
+import { reactive, ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import api from '@/api'
@@ -14,47 +14,15 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const site = useSiteStore()
 
-const f = reactive({ email: '', code: '', password: '', nickname: '' })
-const sending = ref(false)
+const f = reactive({ email: '', inviteCode: '', password: '', nickname: '' })
 const loading = ref(false)
 const err = ref('')
-const countdown = ref(0)
-let timer = null
 
 onMounted(() => site.load())
-onUnmounted(() => { if (timer) clearInterval(timer) })
-
-function startCountdown() {
-  countdown.value = 60
-  timer = setInterval(() => {
-    countdown.value--
-    if (countdown.value <= 0) {
-      clearInterval(timer)
-      timer = null
-    }
-  }, 1000)
-}
-
-async function sendCode() {
-  err.value = ''
-  if (!f.email) {
-    err.value = t('auth.register.needEmail')
-    return
-  }
-  sending.value = true
-  try {
-    await api.authSendCode(f.email)
-    startCountdown()
-  } catch (e) {
-    err.value = e.message || t('auth.register.sendFailed')
-  } finally {
-    sending.value = false
-  }
-}
 
 async function submit() {
   err.value = ''
-  if (!f.email || !f.code || !f.password) {
+  if (!f.email || !f.inviteCode || !f.password) {
     err.value = t('auth.register.needInput')
     return
   }
@@ -96,13 +64,8 @@ async function submit() {
               <input v-model="f.email" class="input" type="email" placeholder="you@example.com" />
             </div>
             <div class="field">
-              <label>{{ $t('auth.register.code') }}</label>
-              <div class="row-inline">
-                <input v-model="f.code" class="input" :placeholder="$t('auth.register.codePh')" />
-                <button type="button" class="btn" :disabled="sending || countdown > 0" @click="sendCode">
-                  {{ countdown > 0 ? `${countdown}s` : $t('auth.register.sendCode') }}
-                </button>
-              </div>
+              <label>{{ $t('auth.register.invite') }}</label>
+              <input v-model="f.inviteCode" class="input" :placeholder="$t('auth.register.invitePh')" autocapitalize="characters" />
             </div>
             <div class="field">
               <label>{{ $t('auth.register.password') }}</label>

@@ -1,18 +1,18 @@
 package models
 
 import (
-    "crypto/md5"
-    "fmt"
-    "github.com/glebarez/sqlite"
-    "gorm.io/driver/mysql"
-    "gorm.io/gorm"
-    "gorm.io/gorm/logger"
-    lib "happyblog/library"
-    "log"
-    "net/url"
-    "strconv"
-    "strings"
-    "time"
+	"crypto/md5"
+	"fmt"
+	"github.com/glebarez/sqlite"
+	"gorm.io/driver/mysql"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
+	lib "happyblog/library"
+	"log"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
 )
 
 var ConnInstance *gorm.DB //被初始化的数据库连接
@@ -25,77 +25,77 @@ var ConnInstance *gorm.DB //被初始化的数据库连接
  *   - mysql:         连接 MySQL / MariaDB
  */
 func Connect(webConf map[string]string) error {
-    driver := strings.ToLower(strings.TrimSpace(webConf["database.driver"]))
-    if driver == "" {
-        driver = "sqlite"
-    }
+	driver := strings.ToLower(strings.TrimSpace(webConf["database.driver"]))
+	if driver == "" {
+		driver = "sqlite"
+	}
 
-    gormCfg := &gorm.Config{
-        Logger: logger.Default.LogMode(logger.Info),
-    }
+	gormCfg := &gorm.Config{
+		Logger: logger.Default.LogMode(logger.Info),
+	}
 
-    var db *gorm.DB
-    var err error
+	var db *gorm.DB
+	var err error
 
-    switch driver {
-    case "mysql", "mariadb":
-        dbHost := webConf["database.hostname"]
-        dbPort,_ := strconv.ParseInt(webConf["database.port"],10,32)
-        dbUserName := webConf["database.username"]
-        dbPassword := webConf["database.password"]
-        dbName := webConf["database.dbname"]
-        if dbName == "" {
-            dbName = "happyblog"
-        }
-        loc := url.QueryEscape(webConf["timezone"])
-        dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=true&loc=%s",
-            dbUserName, dbPassword, dbHost, dbPort, dbName, loc)
-        db, err = gorm.Open(mysql.Open(dsn), gormCfg)
-    default:
-        //sqlite: database.sqlitepath 指定文件路径,缺省 ./happyblog.db
-        dbPath := webConf["database.sqlitepath"]
-        if dbPath == "" {
-            dbPath = "./happyblog.db"
-        }
-        //开启 WAL + NORMAL 同步,机械盘/小内存下读写更稳、并发更好
-        sep := "?"
-        if strings.Contains(dbPath, "?") {
-            sep = "&"
-        }
-        dsn := dbPath + sep + "_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)"
-        db, err = gorm.Open(sqlite.Open(dsn), gormCfg)
-    }
+	switch driver {
+	case "mysql", "mariadb":
+		dbHost := webConf["database.hostname"]
+		dbPort, _ := strconv.ParseInt(webConf["database.port"], 10, 32)
+		dbUserName := webConf["database.username"]
+		dbPassword := webConf["database.password"]
+		dbName := webConf["database.dbname"]
+		if dbName == "" {
+			dbName = "happyblog"
+		}
+		loc := url.QueryEscape(webConf["timezone"])
+		dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=true&loc=%s",
+			dbUserName, dbPassword, dbHost, dbPort, dbName, loc)
+		db, err = gorm.Open(mysql.Open(dsn), gormCfg)
+	default:
+		//sqlite: database.sqlitepath 指定文件路径,缺省 ./happyblog.db
+		dbPath := webConf["database.sqlitepath"]
+		if dbPath == "" {
+			dbPath = "./happyblog.db"
+		}
+		//开启 WAL + NORMAL 同步,机械盘/小内存下读写更稳、并发更好
+		sep := "?"
+		if strings.Contains(dbPath, "?") {
+			sep = "&"
+		}
+		dsn := dbPath + sep + "_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)"
+		db, err = gorm.Open(sqlite.Open(dsn), gormCfg)
+	}
 
-    if err != nil {
-        return fmt.Errorf("DB CONNECT ERR ,driver:%s,err:%w", driver, err)
-    }
-    ConnInstance = db
+	if err != nil {
+		return fmt.Errorf("DB CONNECT ERR ,driver:%s,err:%w", driver, err)
+	}
+	ConnInstance = db
 
-    sqlDB, err := db.DB()
-    if err != nil {
-        return fmt.Errorf("GET SQL DB ERR: %w", err)
-    }
-    maxIdle,_ := strconv.Atoi(webConf["database.maxidel"])
-    maxOpen,_ := strconv.Atoi(webConf["database.maxopen"])
-    if maxIdle > 0 {
-        sqlDB.SetMaxIdleConns(maxIdle)
-    }
-    if maxOpen > 0 {
-        sqlDB.SetMaxOpenConns(maxOpen)
-    }
+	sqlDB, err := db.DB()
+	if err != nil {
+		return fmt.Errorf("GET SQL DB ERR: %w", err)
+	}
+	maxIdle, _ := strconv.Atoi(webConf["database.maxidel"])
+	maxOpen, _ := strconv.Atoi(webConf["database.maxopen"])
+	if maxIdle > 0 {
+		sqlDB.SetMaxIdleConns(maxIdle)
+	}
+	if maxOpen > 0 {
+		sqlDB.SetMaxOpenConns(maxOpen)
+	}
 
-    //自动建表(对 sqlite 首次运行尤其有用;对已存在的表只补缺失列,不破坏数据)
-    autoMigrate(db)
+	//自动建表(对 sqlite 首次运行尤其有用;对已存在的表只补缺失列,不破坏数据)
+	autoMigrate(db)
 
-    //兼容旧库:早期用户没有 role 字段,统一视为管理员
-    (User{}).MigrateRoles()
+	//兼容旧库:早期用户没有 role 字段,统一视为管理员
+	(User{}).MigrateRoles()
 
-    //首次运行(无任何用户)时,按配置创建一个默认管理员,方便开箱即用
-    SeedAdmin(webConf)
+	//首次运行(无任何用户)时,按配置创建一个默认管理员,方便开箱即用
+	SeedAdmin(webConf)
 
-    //首次运行(无任何文章)时,插入两篇示例文章,让读者端首页有内容可预览
-    SeedArticles(webConf)
-    return nil
+	//首次运行(无任何文章)时,插入两篇示例文章,让读者端首页有内容可预览
+	SeedArticles(webConf)
+	return nil
 }
 
 /**
@@ -103,34 +103,34 @@ func Connect(webConf map[string]string) error {
  * 密码存储为 md5(明文 + salt),与登录逻辑保持一致
  */
 func SeedAdmin(webConf map[string]string) {
-    email := strings.TrimSpace(webConf["admin.email"])
-    password := webConf["admin.password"]
-    if email == "" || password == "" {
-        return
-    }
-    userModel := User{}
-    if userModel.Count() > 0 {
-        return
-    }
-    salt := webConf["salt"]
-    saltPassword := fmt.Sprintf("%x", md5.Sum([]byte(password+salt)))
-    nick := webConf["admin.nickname"]
-    if nick == "" {
-        nick = "admin"
-    }
-    _, err := userModel.CreateUser(User{
-        AccountEmail:    email,
-        AccountPassword: saltPassword,
-        NickName:        nick,
-        Role:            "admin",
-        LastLogin:       time.Now(),
-        EmailVerify:     1,
-    })
-    if err != nil {
-        lib.Logf("seed admin err","%v",err)
-    } else {
-        log.Printf("seeded default admin user: %s", email)
-    }
+	email := strings.TrimSpace(webConf["admin.email"])
+	password := webConf["admin.password"]
+	if email == "" || password == "" {
+		return
+	}
+	userModel := User{}
+	if userModel.Count() > 0 {
+		return
+	}
+	salt := webConf["salt"]
+	saltPassword := fmt.Sprintf("%x", md5.Sum([]byte(password+salt)))
+	nick := webConf["admin.nickname"]
+	if nick == "" {
+		nick = "admin"
+	}
+	_, err := userModel.CreateUser(User{
+		AccountEmail:    email,
+		AccountPassword: saltPassword,
+		NickName:        nick,
+		Role:            "admin",
+		LastLogin:       time.Now(),
+		EmailVerify:     1,
+	})
+	if err != nil {
+		lib.Logf("seed admin err", "%v", err)
+	} else {
+		log.Printf("seeded default admin user: %s", email)
+	}
 }
 
 /**
@@ -138,39 +138,39 @@ func SeedAdmin(webConf map[string]string) {
  * 让全新站点的读者端首页有内容可预览。已有文章则跳过。
  */
 func SeedArticles(webConf map[string]string) {
-    articleModel := Article{}
-    if total, _ := articleModel.GetArticlesTotal(); total > 0 {
-        return
-    }
-    authorId := 0
-    if email := strings.TrimSpace(webConf["admin.email"]); email != "" {
-        if u, err := (User{}).GetUserInfo(email); err == nil {
-            authorId = u.Id
-        }
-    }
+	articleModel := Article{}
+	if total, _ := articleModel.GetArticlesTotal(); total > 0 {
+		return
+	}
+	authorId := 0
+	if email := strings.TrimSpace(webConf["admin.email"]); email != "" {
+		if u, err := (User{}).GetUserInfo(email); err == nil {
+			authorId = u.Id
+		}
+	}
 
-    samples := []Article{
-        {
-            Title:     "欢迎来到 100ACG",
-            Uri:       "welcome",
-            Brief:     "100ACG 是一个不走寻常路的动漫社团,一起追番、观影、创作、逛展。",
-            PubStatus: 1,
-            AuthorId:  authorId,
-            Content:   sampleWelcome,
-        },
-        {
-            Title:     "新人入社指南",
-            Uri:       "join-guide",
-            Brief:     "从注册验证到发帖、评论、参加活动,新成员看这一篇就够了。",
-            PubStatus: 1,
-            AuthorId:  authorId,
-            Content:   sampleJoinGuide,
-        },
-    }
-    for _, a := range samples {
-        articleModel.CreateArticleRow(a)
-    }
-    log.Printf("seeded %d sample articles", len(samples))
+	samples := []Article{
+		{
+			Title:     "欢迎来到 100ACG",
+			Uri:       "welcome",
+			Brief:     "100ACG 是一个不走寻常路的动漫社团,一起追番、观影、创作、逛展。",
+			PubStatus: 1,
+			AuthorId:  authorId,
+			Content:   sampleWelcome,
+		},
+		{
+			Title:     "新人入社指南",
+			Uri:       "join-guide",
+			Brief:     "从注册验证到发帖、评论、参加活动,新成员看这一篇就够了。",
+			PubStatus: 1,
+			AuthorId:  authorId,
+			Content:   sampleJoinGuide,
+		},
+	}
+	for _, a := range samples {
+		articleModel.CreateArticleRow(a)
+	}
+	log.Printf("seeded %d sample articles", len(samples))
 }
 
 // SEED_CONTENT_PLACEHOLDER
@@ -191,11 +191,10 @@ const sampleWelcome = `# 欢迎来到 100ACG
 
 ## 怎么加入
 
-1. 点击右上角「加入我们」注册账号
-2. 查收邮件,记住里面给出的**两个动漫角色名**
-3. 回到注册页填写角色名、设置密码
-4. 登录后在「我的空间」里写下头像和一句话标签
-5. 去「活动」看看最近有什么安排
+1. 找社团里的小伙伴要一个**邀请码**(每位成员每天可生成 5 个)
+2. 点击右上角「加入我们」,填写邮箱、邀请码和密码
+3. 注册成功后邀请码立即失效,登录后在「我的空间」里写下头像和一句话标签
+4. 去「活动」看看最近有什么安排
 
 ## 一点小规矩
 
@@ -210,11 +209,14 @@ const sampleJoinGuide = `# 新人入社指南
 
 刚注册完不知道从哪开始?按这份指南走一遍就熟了。
 
-## 1. 完成注册与验证
+## 1. 获取邀请码并注册
 
-在「加入我们」填写邮箱后,会收到一封邮件,里面是**两个动漫角色名**(例如「古河渚×康娜」)。回到注册页按顺序填写即可,10 分钟内有效。
+本站不开放自由注册,必须有社团成员邀请。
 
-> 没收到?先看垃圾邮件;仍然没有就联系管理员。
+1. 找到一位社团成员,请对方在「我的空间 → 邀请码」生成一个邀请码发给你
+2. 每位成员每天最多生成 **5 个**邀请码
+3. 回到「加入我们」,填写邮箱、邀请码和密码即可注册
+4. 邀请码在你注册成功后立即失效,不能再次使用
 
 ## 2. 完善你的名片
 
@@ -245,7 +247,7 @@ const sampleJoinGuide = `# 新人入社指南
 
 ## 6. 遇到问题
 
-- 收不到验证邮件:检查垃圾箱,确认邮箱填写正确
+- 邀请码无效或已被使用:向邀请你的成员再要一个(每人每天可生成 5 个)
 - 忘记密码:联系管理员重置
 - 其他问题:在社团群里 @ 管理员
 
@@ -256,18 +258,19 @@ const sampleJoinGuide = `# 新人入社指南
  * 自动迁移所有数据模型,保证各数据库下表结构存在
  */
 func autoMigrate(db *gorm.DB) {
-    err := db.AutoMigrate(
-        &User{},
-        &Article{},
-        &Album{},
-        &Tags{},
-        &Setting{},
-        &Comment{},
-        &Activity{},
-        &RelationArticleAlbums{},
-        &RelationArticleTags{},
-    )
-    if err != nil {
-        lib.Logf("auto migrate err","%v",err)
-    }
+	err := db.AutoMigrate(
+		&User{},
+		&Article{},
+		&Album{},
+		&Tags{},
+		&Setting{},
+		&Comment{},
+		&Activity{},
+		&InviteCode{},
+		&RelationArticleAlbums{},
+		&RelationArticleTags{},
+	)
+	if err != nil {
+		lib.Logf("auto migrate err", "%v", err)
+	}
 }
