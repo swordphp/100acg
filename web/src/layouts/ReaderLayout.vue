@@ -5,6 +5,7 @@ import { useSiteStore } from '@/stores/site'
 import { useAuthStore } from '@/stores/auth'
 import LangSwitch from '@/components/LangSwitch.vue'
 import ThemeSwitch from '@/components/ThemeSwitch.vue'
+import logoUrl from '@/assets/logo.png'
 
 const site = useSiteStore()
 const auth = useAuthStore()
@@ -31,7 +32,9 @@ async function onLogout() {
   <div class="reader-layout">
     <header class="site-header">
       <div class="container bar">
-        <router-link class="brand" to="/">{{ site.sitename }}</router-link>
+        <router-link class="brand" to="/">
+          <img class="brand-logo" :src="logoUrl" :alt="site.sitename" />
+        </router-link>
         <nav class="site-nav">
           <router-link to="/">首页</router-link>
           <router-link to="/activities">活动</router-link>
