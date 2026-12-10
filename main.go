@@ -7,6 +7,7 @@ import (
     "github.com/gin-gonic/gin"
     "happyblog/controller"
     lib "happyblog/library"
+    "happyblog/middleware"
     "happyblog/router"
 )
 
@@ -23,6 +24,8 @@ func main() {
     }
 
     r := gin.Default()
+    // 静态资源/接口响应 gzip 压缩,显著降低经 frp 隧道的首屏流量
+    r.Use(middleware.Gzip())
     // 部署在 frp 反向代理后面,不信任任何代理头,避免伪造客户端 IP
     _ = r.SetTrustedProxies(nil)
 

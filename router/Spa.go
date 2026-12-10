@@ -22,8 +22,17 @@ func SpaRouter(router *gin.Engine, distFS embed.FS) {
     dist, _ := fs.Sub(distFS, "web/dist")
 
     // Vite 构建产物的静态资源目录(vite.config 中 build.assetsDir = 'spa')
+    // 文件名带内容哈希,可长期缓存;首次访问后浏览器不再回源,慢速隧道下体验提升明显.
     if spaSub, err := fs.Sub(dist, "spa"); err == nil {
-        router.StaticFS("/spa", http.FS(spaSub))
+        fileServer := http.StripPrefix("/spa", http.FileServer(http.FS(spaSub)))
+        router.GET("/spa/*filepath", func(c *gin.Context) {
+            c.Header("Cache-Control", "public, max-age=31536000, immutable")
+            fileServer.ServeHTTP(c.Writer, c.Request)
+        })
+        router.HEAD("/spa/*filepath", func(c *gin.Context) {
+            c.Header("Cache-Control", "public, max-age=31536000, immutable")
+            fileServer.ServeHTTP(c.Writer, c.Request)
+        })
     }
 
     serveIndex := func(c *gin.Context) {
@@ -32,6 +41,8 @@ func SpaRouter(router *gin.Engine, distFS embed.FS) {
             c.String(http.StatusInternalServerError, "前端未构建,请先执行 `make build-web`(或在 web/ 下 `npm install && npm run build`)")
             return
         }
+        // index.html 不能缓存,否则前端更新后用户拿不到新的资源哈希
+        c.Header("Cache-Control", "no-cache")
         c.Data(http.StatusOK, "text/html; charset=utf-8", data)
     }
 

@@ -5,8 +5,31 @@
     <link rel="icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>100ACG</title>
-    <script type="module" crossorigin src="/spa/index-Oj9-NIlY.js"></script>
-    <link rel="stylesheet" crossorigin href="/spa/index-p785Ioh1.css">
+    <style>
+      /* 首屏占位:资源经穿透隧道加载较慢时,先显示加载动画而不是白屏 */
+      #app:empty::before {
+        content: "100ACG";
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font: 600 28px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+        letter-spacing: .18em;
+        color: #ff2e88;
+        background: radial-gradient(circle at 50% 42%, #1b1030 0%, #0b0b12 62%);
+        animation: boot-pulse 1.4s ease-in-out infinite;
+      }
+      @keyframes boot-pulse { 0%,100% { opacity: .55 } 50% { opacity: 1 } }
+    </style>
+    <script type="module" crossorigin src="/spa/index-BuNhoT1z.js"></script>
+    <link rel="modulepreload" crossorigin href="/spa/vue-vendor-9hwGH04g.js">
+    <link rel="modulepreload" crossorigin href="/spa/vendor-BMQN9J8Q.js">
+    <link rel="modulepreload" crossorigin href="/spa/element-plus-Dwvu8YJv.js">
+    <link rel="modulepreload" crossorigin href="/spa/quill-_rBLoinZ.js">
+    <link rel="stylesheet" crossorigin href="/spa/element-plus-BIV-JprT.css">
+    <link rel="stylesheet" crossorigin href="/spa/quill-DnvdUp38.css">
+    <link rel="stylesheet" crossorigin href="/spa/index-C25B3vAF.css">
   </head>
   <body>
     <div id="app"></div>
