@@ -21,6 +21,11 @@ const inviteRemaining = ref(5)
 const generatingInvite = ref(false)
 const inviteMsg = ref('')
 
+function goSection(id) {
+  const el = document.getElementById(id)
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
 function syncProfile() {
   profile.nickname = (auth.user && auth.user.nickName) || ''
   profile.headImageUri = (auth.user && auth.user.headImageUri) || ''
@@ -156,8 +161,17 @@ async function copyInvite(code) {
     </div>
   </div>
 
-  <div class="panel">
-    <h2>{{ $t('memberArea.home') }}</h2>
+  <div class="profile-layout">
+    <aside class="profile-anchor">
+      <a href="#profile" @click.prevent="goSection('profile')">{{ $t('memberArea.home') }}</a>
+      <a href="#password" @click.prevent="goSection('password')">{{ $t('memberArea.passwordTitle') }}</a>
+      <a href="#invites" @click.prevent="goSection('invites')">{{ $t('memberArea.inviteTitle') }}</a>
+      <a href="#articles" @click.prevent="goSection('articles')">{{ $t('memberArea.myArticles') }}</a>
+    </aside>
+
+    <div class="profile-content">
+      <div class="panel" id="profile">
+        <h2>{{ $t('memberArea.home') }}</h2>
     <div class="field">
       <label>{{ $t('memberArea.avatar') }}</label>
       <div style="display:flex;align-items:center;gap:12px">
@@ -183,14 +197,14 @@ async function copyInvite(code) {
     <button class="btn primary" :disabled="savingProfile" @click="saveProfile">{{ $t('memberArea.saveProfile') }}</button>
   </div>
 
-  <div class="panel">
+  <div class="panel" id="password">
     <h2>{{ $t('memberArea.passwordTitle') }}</h2>
     <div class="field"><label>{{ $t('memberArea.oldPassword') }}</label><input v-model="pw.oldPassword" class="input" type="password" /></div>
     <div class="field"><label>{{ $t('memberArea.newPassword') }}</label><input v-model="pw.newPassword" class="input" type="password" /></div>
     <button class="btn" @click="changePassword">{{ $t('memberArea.changePassword') }}</button>
   </div>
 
-  <div class="panel">
+  <div class="panel" id="invites">
     <div class="section-head" style="margin-bottom:12px">
       <h2 style="margin:0">{{ $t('memberArea.inviteTitle') }}</h2>
       <button class="btn small primary" :disabled="generatingInvite || inviteRemaining <= 0" @click="generateInvite">
@@ -210,7 +224,7 @@ async function copyInvite(code) {
     <p v-if="!invites.length" class="muted" style="font-size:13px;margin:8px 0 0">{{ $t('memberArea.noInvites') }}</p>
   </div>
 
-  <div class="panel">
+  <div class="panel" id="articles">
     <div class="section-head" style="margin-bottom:12px">
       <h2 style="margin:0">{{ $t('memberArea.myArticles') }}</h2>
       <router-link to="/member/new" class="btn small primary">{{ $t('memberArea.write') }}</router-link>
@@ -233,4 +247,52 @@ async function copyInvite(code) {
       <p v-if="!articles.length" class="empty">{{ $t('memberArea.empty') }}</p>
     </template>
   </div>
+    </div>
+  </div>
 </template>
+
+<style scoped>
+.profile-layout {
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.profile-anchor {
+  position: sticky;
+  top: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.profile-anchor a {
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--fg-soft);
+  font-size: 14px;
+  line-height: 1.4;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.profile-anchor a:hover { background: rgba(255, 255, 255, 0.06); color: var(--fg); }
+.profile-content .panel { scroll-margin-top: 96px; }
+.profile-content .panel:last-child { margin-bottom: 0; }
+@media (max-width: 720px) {
+  .profile-layout { grid-template-columns: 1fr; gap: 14px; }
+  .profile-anchor {
+    position: sticky;
+    top: 76px;
+    z-index: 10;
+    flex-direction: row;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 8px;
+  }
+  .profile-anchor a { white-space: nowrap; padding: 6px 10px; font-size: 13px; }
+  .profile-content .panel { scroll-margin-top: 140px; }
+}
+</style>
