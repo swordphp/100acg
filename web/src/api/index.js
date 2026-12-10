@@ -42,6 +42,7 @@ export const api = {
   pubAlbums: (page = 1) => call(http.get(`/api/albums/${page}`)),
   pubAlbum: (id) => call(http.get(`/api/album/${id}`)),
   pubActivities: () => call(http.get('/api/activities')),
+  pubActivity: (id) => call(http.get(`/api/activity/${id}`)),
   pubMembers: () => call(http.get('/api/members')),
   pubComments: (articleId) => call(http.get(`/api/comments/article/${articleId}`)),
 
@@ -63,6 +64,14 @@ export const api = {
   memberInviteGenerate: () => call(http.post('/api/member/invite/generate')),
   addComment: (articleId, content) => call(http.post('/api/member/comment/add', form({ articleId, content }))),
   removeComment: (id) => call(http.post('/api/member/comment/remove', form({ id }))),
+
+  // ---- 成员:活动报名 / 作品 / 投票 ----
+  memberActivityState: (id) => call(http.get(`/api/member/activity/${id}`)),
+  activitySignup: (activityId) => call(http.post('/api/member/activity/signup', form({ activityId }))),
+  activityCancelSignup: (activityId) => call(http.post('/api/member/activity/cancel-signup', form({ activityId }))),
+  activityWorkSave: (data) => call(http.post('/api/member/activity/work/save', form(data))),
+  activityWorkRemove: (activityId) => call(http.post('/api/member/activity/work/remove', form({ activityId }))),
+  activityVote: (activityId, workId) => call(http.post('/api/member/activity/vote', form({ activityId, workId }))),
 
   // ---- 七牛直传票据 ----
   uploadToken: () => call(http.get('/api/upload/token')),

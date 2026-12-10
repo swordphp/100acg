@@ -65,6 +65,9 @@ onMounted(async () => {
             <div v-if="a.location" class="timeline-meta">📍 {{ a.location }}</div>
             <p v-if="a.summary" class="timeline-summary">{{ a.summary }}</p>
             <div v-if="a.content" class="timeline-content" v-html="contentHtml(a)"></div>
+            <router-link class="btn small ghost timeline-more" :to="`/activity/${a.id}`">
+              {{ $t('reader.activities.more') }}
+            </router-link>
           </div>
         </article>
       </div>
@@ -88,6 +91,9 @@ onMounted(async () => {
             <div v-if="a.location" class="timeline-meta">📍 {{ a.location }}</div>
             <p v-if="a.summary" class="timeline-summary">{{ a.summary }}</p>
             <div v-if="a.content" class="timeline-content" v-html="contentHtml(a)"></div>
+            <router-link class="btn small ghost timeline-more" :to="`/activity/${a.id}`">
+              {{ $t('reader.activities.more') }}
+            </router-link>
           </div>
         </article>
       </div>
@@ -98,3 +104,7 @@ onMounted(async () => {
     </p>
   </template>
 </template>
+
+<style scoped>
+.timeline-more { margin-top: 10px; }
+</style>

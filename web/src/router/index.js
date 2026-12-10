@@ -24,6 +24,7 @@ const routes = [
       { path: 'albums', name: 'reader-albums', component: Albums },
       { path: 'album/:id', name: 'reader-album', component: AlbumPage, props: true },
       { path: 'activities', name: 'reader-activities', component: Activities },
+      { path: 'activity/:id', name: 'reader-activity', component: () => import('@/views/reader/ActivityDetail.vue'), props: true },
       { path: 'members', name: 'reader-members', component: Members },
       { path: 'about', name: 'about', component: About },
     ],

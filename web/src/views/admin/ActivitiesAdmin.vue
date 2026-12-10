@@ -12,6 +12,7 @@ const saving = ref(false)
 const uploading = ref(false)
 const form = reactive({
   id: 0, title: '', cover: '', summary: '', content: '', location: '', startTime: '',
+  signupEnd: '', submitEnd: '', voteEnd: '',
 })
 
 async function load() {
@@ -34,7 +35,10 @@ function toInputTime(iso) {
 }
 
 function openCreate() {
-  Object.assign(form, { id: 0, title: '', cover: '', summary: '', content: '', location: '', startTime: '' })
+  Object.assign(form, {
+    id: 0, title: '', cover: '', summary: '', content: '', location: '', startTime: '',
+    signupEnd: '', submitEnd: '', voteEnd: '',
+  })
   dialog.value = true
 }
 
@@ -47,6 +51,9 @@ function openEdit(row) {
     content: row.content,
     location: row.location,
     startTime: toInputTime(row.startTime),
+    signupEnd: toInputTime(row.signupEnd),
+    submitEnd: toInputTime(row.submitEnd),
+    voteEnd: toInputTime(row.voteEnd),
   })
   dialog.value = true
 }
@@ -145,6 +152,41 @@ onMounted(load)
           placeholder="选择日期时间"
           style="width:100%"
         />
+      </el-form-item>
+      <el-form-item label="报名截止">
+        <el-date-picker
+          v-model="form.signupEnd"
+          type="datetime"
+          value-format="YYYY-MM-DDTHH:mm:ss"
+          placeholder="留空则默认为活动时间"
+          style="width:100%"
+          clearable
+        />
+      </el-form-item>
+      <el-form-item label="提交截止">
+        <el-date-picker
+          v-model="form.submitEnd"
+          type="datetime"
+          value-format="YYYY-MM-DDTHH:mm:ss"
+          placeholder="留空则默认为报名截止后 7 天"
+          style="width:100%"
+          clearable
+        />
+      </el-form-item>
+      <el-form-item label="投票截止">
+        <el-date-picker
+          v-model="form.voteEnd"
+          type="datetime"
+          value-format="YYYY-MM-DDTHH:mm:ss"
+          placeholder="留空则默认为提交截止后 7 天"
+          style="width:100%"
+          clearable
+        />
+      </el-form-item>
+      <el-form-item>
+        <span class="muted" style="font-size:12px;line-height:1.6">
+          报名截止后不能再报名;作品提交截止后作品锁定;投票在提交截止后开始,投票截止后出结果。
+        </span>
       </el-form-item>
       <el-form-item label="地点">
         <el-input v-model="form.location" placeholder="例如:活动室 A" />
