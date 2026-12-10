@@ -54,6 +54,9 @@ func loadGalleryTags(rows []Gallery) {
 	if len(rows) == 0 {
 		return
 	}
+	for i := range rows {
+		rows[i].Tags = []Tags{}
+	}
 	ids := make([]int, 0, len(rows))
 	for _, r := range rows {
 		ids = append(ids, r.Id)
