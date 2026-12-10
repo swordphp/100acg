@@ -12,6 +12,18 @@ export default defineConfig({
     outDir: 'dist',      // 产物落在 web/dist,由 Go 二进制内嵌
     assetsDir: 'spa',    // 静态资源放 /spa,避开读者上传目录 /assets
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // 拆成多个块,HTTP/1.1 下浏览器并发下载,慢速隧道总吞吐更高
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return
+          if (id.includes('element-plus')) return 'element-plus'
+          if (id.includes('quill')) return 'quill'
+          if (id.includes('vue') || id.includes('pinia') || id.includes('@intlify') || id.includes('vue-demi')) return 'vue-vendor'
+          return 'vendor'
+        },
+      },
+    },
   },
   server: {
     port: 5173,
