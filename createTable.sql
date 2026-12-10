@@ -70,6 +70,32 @@ CREATE TABLE `happyblog_tblArticle` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+/*Table structure for table `happyblog_tblGallery` */
+
+CREATE TABLE `happyblog_tblGallery` (
+  `id` bigint(32) NOT NULL AUTO_INCREMENT COMMENT 'the index key',
+  `title` varchar(120) NOT NULL DEFAULT '' COMMENT 'gallery title',
+  `description` varchar(500) DEFAULT '' COMMENT 'gallery description',
+  `articleId` int(10) NOT NULL DEFAULT 0 COMMENT 'linked article id, 0 = standalone',
+  `authorId` int(10) DEFAULT NULL COMMENT 'author id',
+  `visibility` varchar(16) NOT NULL DEFAULT 'member' COMMENT 'visibility: public | member | private',
+  `createTime` datetime DEFAULT NULL COMMENT 'create time',
+  `updateTime` datetime DEFAULT NULL COMMENT 'update time',
+  PRIMARY KEY (`id`),
+  KEY `idx_gallery_article` (`articleId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+/*Table structure for table `happyblog_tblGalleryImage` */
+
+CREATE TABLE `happyblog_tblGalleryImage` (
+  `id` bigint(32) NOT NULL AUTO_INCREMENT COMMENT 'the index key',
+  `galleryId` int(10) NOT NULL COMMENT 'gallery id',
+  `url` varchar(512) NOT NULL DEFAULT '' COMMENT 'image url',
+  `sort` int(10) NOT NULL DEFAULT 0 COMMENT 'display order',
+  PRIMARY KEY (`id`),
+  KEY `idx_gallery_image_gallery` (`galleryId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 /*Table structure for table `happyblog_tblTag` */
 
 CREATE TABLE `happyblog_tblTag` (

@@ -24,9 +24,10 @@ func currentArticleViewer(c *gin.Context) ArticleViewer {
 }
 
 type ResArticle struct {
-	ArticleInfo Article `json:"articleInfo"`
-	Tags        []Tags  `json:"tags"`
-	Album       *Album  `json:"album"`
+	ArticleInfo Article   `json:"articleInfo"`
+	Tags        []Tags    `json:"tags"`
+	Album       *Album    `json:"album"`
+	Galleries   []Gallery `json:"galleries"`
 }
 
 /**
@@ -43,6 +44,7 @@ func (api ArticleApi) ArticleInfo(c *gin.Context) {
 	resp := ResArticle{ArticleInfo: scrubArticleAuthor(articleInfo)}
 	resp.Tags = api.getTagsByArticleId([]int{articleId})
 	resp.Album, _ = api.getAlbumInfoByArticleId(articleId)
+	resp.Galleries, _ = new(Gallery).GetGalleriesByArticleForViewer(currentArticleViewer(c), articleId)
 	respOK(c, resp)
 }
 

@@ -5,12 +5,14 @@ import api from '@/api'
 import { useSiteStore } from '@/stores/site'
 import { fmtDate } from '@/utils/format'
 import WaveDivider from '@/components/WaveDivider.vue'
+import GalleryFanCard from '@/components/GalleryFanCard.vue'
 
 const route = useRoute()
 const router = useRouter()
 const site = useSiteStore()
 
 const articles = ref([])
+const galleries = ref([])
 const page = ref(1)
 const loading = ref(false)
 const pageSize = 10
@@ -32,10 +34,19 @@ function goPage(p) {
   router.push({ name: 'home', query: { page: p } })
 }
 
+async function loadGalleries() {
+  try {
+    galleries.value = (await api.pubGalleries(4)) || []
+  } catch (e) {
+    galleries.value = []
+  }
+}
+
 watch(() => route.query.page, (q) => load(Number(q) || 1))
 onMounted(() => {
   site.load()
   load(Number(route.query.page) || 1)
+  loadGalleries()
 })
 </script>
 
@@ -78,4 +89,23 @@ onMounted(() => {
       </nav>
     </template>
   </section>
+
+  <section v-if="galleries.length" class="section">
+    <div class="section-head">
+      <h2>{{ $t('reader.galleries.latest') }}</h2>
+      <router-link class="more" to="/galleries">{{ $t('reader.galleries.all') }}</router-link>
+    </div>
+    <div class="home-gallery-grid">
+      <GalleryFanCard v-for="g in galleries" :key="g.id" :gallery="g" />
+    </div>
+  </section>
 </template>
+
+<style scoped>
+.home-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 24px;
+  justify-items: center;
+}
+</style>

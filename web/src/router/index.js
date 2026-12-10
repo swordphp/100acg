@@ -8,6 +8,8 @@ import Article from '@/views/reader/Article.vue'
 import TagPage from '@/views/reader/TagPage.vue'
 import Albums from '@/views/reader/Albums.vue'
 import AlbumPage from '@/views/reader/AlbumPage.vue'
+import Galleries from '@/views/reader/Galleries.vue'
+import GalleryPage from '@/views/reader/GalleryPage.vue'
 import About from '@/views/reader/About.vue'
 import Activities from '@/views/reader/Activities.vue'
 import Members from '@/views/reader/Members.vue'
@@ -23,6 +25,8 @@ const routes = [
       { path: 'tag/:id', name: 'reader-tag', component: TagPage, props: true },
       { path: 'albums', name: 'reader-albums', component: Albums },
       { path: 'album/:id', name: 'reader-album', component: AlbumPage, props: true },
+      { path: 'galleries', name: 'reader-galleries', component: Galleries },
+      { path: 'gallery/:id', name: 'reader-gallery', component: GalleryPage, props: true },
       { path: 'activities', name: 'reader-activities', component: Activities },
       { path: 'activity/:id', name: 'reader-activity', component: () => import('@/views/reader/ActivityDetail.vue'), props: true },
       { path: 'members', name: 'reader-members', component: Members },
@@ -59,6 +63,7 @@ const routes = [
       { path: 'article/:id', name: 'admin-article-edit', component: () => import('@/views/admin/ArticleEdit.vue'), props: true },
       { path: 'tags', name: 'admin-tags', component: () => import('@/views/admin/Tags.vue') },
       { path: 'albums', name: 'admin-albums', component: () => import('@/views/admin/AlbumsAdmin.vue') },
+      { path: 'galleries', name: 'admin-galleries', component: () => import('@/views/admin/GalleriesAdmin.vue') },
       { path: 'activities', name: 'admin-activities', component: () => import('@/views/admin/ActivitiesAdmin.vue') },
       { path: 'settings', name: 'admin-settings', component: () => import('@/views/admin/Settings.vue') },
       { path: 'users', name: 'admin-users', component: () => import('@/views/admin/Users.vue') },

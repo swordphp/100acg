@@ -40,6 +40,8 @@ func ApiRouter(router *gin.Engine) {
 			pub.GET("/tag/:id/articles", publicApi.TagArticles)
 			pub.GET("/albums/:page", publicApi.Albums)
 			pub.GET("/album/:id", publicApi.AlbumInfo)
+			pub.GET("/galleries", publicApi.Galleries)
+			pub.GET("/gallery/:id", publicApi.GalleryInfo)
 			pub.GET("/activities", publicApi.Activities)
 			pub.GET("/activity/:id", publicApi.ActivityInfo)
 			pub.GET("/members", publicApi.Members)
