@@ -200,6 +200,11 @@ func saveArticleCore(c *gin.Context, actor User, allowOthers bool) (articleId in
     articleId, _ = strconv.Atoi(c.DefaultPostForm("id", "0"))
     pubStatus, _ := strconv.ParseInt(c.PostForm("pubStatus"), 0, 8)
     independPage, _ := strconv.ParseInt(c.PostForm("independPage"), 0, 8)
+    // 评论开关:缺省为开启,兼容旧表单
+    allowComment, _ := strconv.ParseInt(c.DefaultPostForm("allowComment", "1"), 0, 8)
+    if allowComment != 0 {
+        allowComment = 1
+    }
 
     articleModel := new(Article)
     articleModel.Content = c.PostForm("content")
@@ -211,6 +216,7 @@ func saveArticleCore(c *gin.Context, actor User, allowOthers bool) (articleId in
     articleModel.ContentType = contentType
     articleModel.PubStatus = int8(pubStatus)
     articleModel.IndependPage = int8(independPage)
+    articleModel.AllowComment = int8(allowComment)
     articleModel.Title = c.DefaultPostForm("title", "no title")
     articleModel.Keywords = c.DefaultPostForm("keywords", "")
     articleModel.Brief = c.DefaultPostForm("describe", "")

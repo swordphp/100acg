@@ -130,17 +130,20 @@ onMounted(() => {
       </div>
       <p v-else class="muted">{{ $t('reader.article.noComments') }}</p>
 
-      <div v-if="auth.isLoggedIn()" class="comment-form">
-        <textarea v-model="commentText" class="input" :placeholder="$t('reader.article.ph')" maxlength="1000"></textarea>
-        <div style="text-align:right">
-          <button class="btn primary" :disabled="sending || !commentText.trim()" @click="submitComment">
-            {{ sending ? $t('reader.article.sending') : $t('reader.article.submit') }}
-          </button>
+      <template v-if="article.allowComment !== 0">
+        <div v-if="auth.isLoggedIn()" class="comment-form">
+          <textarea v-model="commentText" class="input" :placeholder="$t('reader.article.ph')" maxlength="1000"></textarea>
+          <div style="text-align:right">
+            <button class="btn primary" :disabled="sending || !commentText.trim()" @click="submitComment">
+              {{ sending ? $t('reader.article.sending') : $t('reader.article.submit') }}
+            </button>
+          </div>
         </div>
-      </div>
-      <p v-else class="muted" style="margin-top:16px">
-        <router-link to="/login">{{ $t('reader.article.login') }}</router-link>{{ $t('reader.article.afterLogin') }}
-      </p>
+        <p v-else class="muted" style="margin-top:16px">
+          <router-link to="/login">{{ $t('reader.article.login') }}</router-link>{{ $t('reader.article.afterLogin') }}
+        </p>
+      </template>
+      <p v-else class="muted" style="margin-top:16px">{{ $t('reader.article.commentsClosed') }}</p>
     </section>
   </template>
 </template>

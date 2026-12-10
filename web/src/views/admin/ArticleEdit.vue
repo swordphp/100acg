@@ -43,6 +43,7 @@ const f = reactive({
   albumId: -1,
   pubStatus: 1,
   independPage: 0,
+  allowComment: 1,
 })
 
 const preview = computed(() => marked.parse(f.content || ''))
@@ -78,6 +79,7 @@ async function load() {
       f.headimage = info.headimage || ''
       f.pubStatus = info.pubStatus === 0 ? 0 : 1
       f.independPage = info.independPage === 1 ? 1 : 0
+      f.allowComment = info.allowComment === 0 ? 0 : 1
       mode.value = info.contentType === 'html' ? 'rich' : 'markdown'
       f.albumId = data.relationAlbumId && data.relationAlbumId > 0 ? data.relationAlbumId : -1
       f.tagIds = (data.relationTagsIds ? String(data.relationTagsIds).split(',') : [])
@@ -113,6 +115,7 @@ async function save(pubStatus) {
       tags: f.tagIds.join(','),
       pubStatus: pubStatus != null ? pubStatus : f.pubStatus,
       independPage: f.independPage,
+      allowComment: f.allowComment,
     })
     ElMessage.success(t('common.saved'))
     router.push({ name: 'admin-articles' })
@@ -216,6 +219,10 @@ onMounted(load)
     <el-form-item :label="$t('article.independPage')">
       <el-switch v-model="f.independPage" :active-value="1" :inactive-value="0" />
       <span class="muted" style="margin-left:10px">{{ $t('article.independHint') }}</span>
+    </el-form-item>
+    <el-form-item :label="$t('article.allowComment')">
+      <el-switch v-model="f.allowComment" :active-value="1" :inactive-value="0" />
+      <span class="muted" style="margin-left:10px">{{ $t('article.allowCommentHint') }}</span>
     </el-form-item>
   </el-form>
 </template>

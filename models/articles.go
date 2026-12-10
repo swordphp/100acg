@@ -16,6 +16,7 @@ type Article struct{
     AuthorInfo User `gorm:"foreignKey:AuthorId;references:Id" json:"authorInfo"`
     AuthorId int `gorm:"column:authorId" json:"-"`
     IndependPage int8 `gorm:"column:independPage" json:"independPage"`
+    AllowComment int8 `gorm:"column:allowComment;default:1" json:"allowComment"` // 1=允许评论 0=关闭
     Brief string `gorm:"column:brief" json:"brief"`
     Keywords string `gorm:"column:keywords" json:"keywords"`
     Headimage string `gorm:"column:headimage" json:"headimage"`
@@ -172,9 +173,17 @@ func (Article) GetArticlesList(order string ,page int) (rows []Article,err error
 func (model Article) CreateArticleRow(row Article) (insertId int) {
     row.CreateTime =time.Now()
     row.UpdateTime = time.Now()
+    // 记住调用方期望的开关值:GORM 在带 default 标签时可能把结构体字段回填成默认值
+    allowComment := row.AllowComment
     err := ConnInstance.Model(&model).Create(&row).Error
     if err != nil {
         Logf("create article err","%v",err)
+    }
+    // allowComment 带默认值标签时零值会被 GORM 忽略,这里显式写入一次,保证「关闭评论」能生效
+    if row.Id > 0 {
+        if err := ConnInstance.Model(&model).Where("id = ?", row.Id).Update("allowComment", allowComment).Error; err != nil {
+            Logf("create article allowComment err","%v",err)
+        }
     }
     return row.Id
 }
@@ -191,6 +200,10 @@ func (model Article) UpdateArticleRow(row Article) (affectRows int64) {
     if db.Error != nil {
         Logf("update article err","%v",row)
         return 0
+    }
+    // Updates(struct) 会跳过零值,评论开关为 0 时需要单独更新
+    if err := ConnInstance.Model(&model).Where("id = ?", row.Id).Update("allowComment", row.AllowComment).Error; err != nil {
+        Logf("update article allowComment err","%v",err)
     }
     return db.RowsAffected
 }

@@ -144,6 +144,10 @@ func (ctrl MemberController) AddComment(c *gin.Context) {
 		respFail(c, errCodeNotFound, "文章不存在或未发布")
 		return
 	}
+	if art.AllowComment == 0 {
+		respFail(c, errCodeParam, "该文章已关闭评论")
+		return
+	}
 	id, err := new(Comment).Create(Comment{ArticleId: articleId, UserId: u.Id, Content: content})
 	if err != nil {
 		respFail(c, errCodeServer, err.Error())
