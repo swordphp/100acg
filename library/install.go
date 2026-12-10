@@ -59,9 +59,14 @@ func RandomHex(n int) string {
     return randomHex(n)
 }
 
+// fallbackSessionSecret 未安装时的临时会话密钥.
+// 必须在进程内固定:ApiRouter 与 AdminRouter 各建一次会话存储,
+// 若每次调用都随机生成,两端 cookie 将互不兼容(读者端登录后后台 401).
+var fallbackSessionSecret = randomHex(32)
+
 /**
  * SessionSecret 返回会话 cookie 的签名密钥.
- * 优先用配置里的 sessionsecret,其次 salt,未安装时回退到随机临时密钥.
+ * 优先用配置里的 sessionsecret,其次 salt,未安装时回退到进程内固定的临时密钥.
  */
 func SessionSecret() string {
     conf, _ := ReadWebConfig()
@@ -71,7 +76,7 @@ func SessionSecret() string {
         s = c["salt"]
     }
     if s == "" {
-        s = randomHex(32)
+        s = fallbackSessionSecret
     }
     return s
 }
