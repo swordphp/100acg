@@ -44,6 +44,7 @@ func ApiRouter(router *gin.Engine) {
 			pub.GET("/gallery/:id", publicApi.GalleryInfo)
 			pub.GET("/activities", publicApi.Activities)
 			pub.GET("/activity/:id", publicApi.ActivityInfo)
+			pub.GET("/activity-work/:id", publicApi.ActivityWorkInfo)
 			pub.GET("/members", publicApi.Members)
 
 			//RSS 订阅(匿名,仅公开文章)

@@ -139,6 +139,43 @@ func (PublicApi) ActivityInfo(c *gin.Context) {
 }
 
 /**
+ * ActivityWorkInfo 返回单个活动作品的完整详情(公开),用于作品落地页。
+ * 仅包含安全的作者信息,不返回成员邮箱等隐私字段。
+ */
+func (PublicApi) ActivityWorkInfo(c *gin.Context) {
+	workId, _ := strconv.Atoi(c.Param("id"))
+	if workId <= 0 {
+		respFail(c, errCodeParam, "作品不存在")
+		return
+	}
+	work, err := new(ActivityWork).GetById(workId)
+	if err != nil || work.Id == 0 {
+		respFail(c, errCodeNotFound, "作品不存在")
+		return
+	}
+	activity, err := new(Activity).GetActivityById(work.ActivityId)
+	if err != nil || activity.Id == 0 {
+		respFail(c, errCodeNotFound, "活动不存在")
+		return
+	}
+	votes := new(ActivityVote).CountByWork(work.Id)
+	phase := activityPhase(activity, time.Now())
+	winnerWorkId := 0
+	if phase == "ended" {
+		works, _ := buildActivityWorks(activity.Id)
+		if len(works) > 0 && works[0].Votes > 0 {
+			winnerWorkId = works[0].Id
+		}
+	}
+	respOK(c, gin.H{
+		"work":     activityWorkToView(work, votes),
+		"activity": activity,
+		"phase":    phase,
+		"isWinner": winnerWorkId == work.Id,
+	})
+}
+
+/**
  * Members 返回成员墙数据(昵称/头像/一句话标签),不含邮箱等隐私字段。
  */
 func (PublicApi) Members(c *gin.Context) {

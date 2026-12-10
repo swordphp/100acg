@@ -118,6 +118,7 @@ export default {
       voteClosed: 'Voting has ended',
       voteHint: 'One vote per member per event, and you can change it. You cannot vote for your own work.',
       openWork: 'Open work',
+      viewWorkDetail: 'Work details',
       submitTitle: 'Submit a work',
       submitEditTitle: 'Edit work',
       submitHint: 'One work per member per event. You can edit it until the submission deadline.',
@@ -141,6 +142,14 @@ export default {
       confirmRemoveWork: 'Delete your work?',
       needTitle: 'Please enter a title',
       saveFailed: 'Failed to save, please try again',
+    },
+    activityWork: {
+      back: '« Back to activity',
+      notFound: 'Work not found or has been deleted.',
+      winner: 'Top-voted work',
+      openExternal: 'Open work link ↗',
+      empty: 'The author has not written a description yet.',
+      backToActivity: 'Back to activity',
     },
     members: {
       title: 'Core Members',

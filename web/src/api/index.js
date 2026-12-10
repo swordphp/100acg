@@ -45,6 +45,7 @@ export const api = {
   pubGallery: (id) => call(http.get(`/api/gallery/${id}`)),
   pubActivities: () => call(http.get('/api/activities')),
   pubActivity: (id) => call(http.get(`/api/activity/${id}`)),
+  pubActivityWork: (id) => call(http.get(`/api/activity-work/${id}`)),
   pubMembers: () => call(http.get('/api/members')),
   pubComments: (articleId) => call(http.get(`/api/comments/article/${articleId}`)),
 
