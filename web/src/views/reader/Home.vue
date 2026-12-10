@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
 import { useSiteStore } from '@/stores/site'
 import { fmtDate } from '@/utils/format'
+import NyanCat from '@/components/NyanCat.vue'
+import WaveDivider from '@/components/WaveDivider.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -40,15 +42,21 @@ onMounted(() => {
 
 <template>
   <section class="hero">
-    <span class="hero-badge">ANIME CLUB · 动漫社团</span>
-    <h1 class="hero-title">{{ site.sitename }}</h1>
-    <p class="hero-sub">{{ site.sitedesc || '动漫社团的对外网站 · 作品、活动与成员社区' }}</p>
-    <div class="hero-cta">
-      <router-link to="/register" class="btn primary">加入我们</router-link>
-      <router-link to="/albums" class="btn">浏览相册</router-link>
-      <router-link to="/about" class="btn ghost">关于社团</router-link>
+    <NyanCat />
+    <div class="hero-inner">
+      <span class="hero-badge">ANIME CLUB · 动漫社团</span>
+      <h1 class="hero-title">{{ site.sitename }}</h1>
+      <p class="hero-sub">{{ site.sitedesc || '动漫社团的对外网站 · 作品、活动与成员社区' }}</p>
+      <div class="hero-cta">
+        <router-link to="/register" class="btn primary">加入我们</router-link>
+        <router-link to="/activities" class="btn">活动时间轴</router-link>
+        <router-link to="/albums" class="btn">浏览相册</router-link>
+        <router-link to="/about" class="btn ghost">关于社团</router-link>
+      </div>
     </div>
   </section>
+
+  <WaveDivider />
 
   <section class="section">
     <div class="section-head">

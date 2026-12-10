@@ -41,6 +41,8 @@ export const api = {
   pubTagArticles: (id) => call(http.get(`/api/tag/${id}/articles`)),
   pubAlbums: (page = 1) => call(http.get(`/api/albums/${page}`)),
   pubAlbum: (id) => call(http.get(`/api/album/${id}`)),
+  pubActivities: () => call(http.get('/api/activities')),
+  pubMembers: () => call(http.get('/api/members')),
   pubComments: (articleId) => call(http.get(`/api/comments/article/${articleId}`)),
 
   // ---- 认证(读者 / 成员 / 管理员共用) ----
@@ -84,6 +86,11 @@ export const api = {
   adminAlbums: () => call(http.get('/admin/api/albums')),
   adminAlbum: (id) => call(http.get(`/admin/api/album/${id}`)),
   adminAlbumSave: (data) => call(http.post('/admin/api/album/save', form(data))),
+
+  // ---- 管理端:活动 ----
+  adminActivities: () => call(http.get('/admin/api/activities')),
+  adminActivitySave: (data) => call(http.post('/admin/api/activity/save', form(data))),
+  adminActivityRemove: (id) => call(http.post('/admin/api/activity/remove', form({ id }))),
 
   // ---- 管理端:用户 / 设置 ----
   adminUsers: () => call(http.get('/admin/api/users')),

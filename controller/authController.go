@@ -7,6 +7,7 @@ import (
     "strconv"
     "strings"
     "time"
+    "unicode/utf8"
 
     "github.com/gin-contrib/sessions"
     "github.com/gin-gonic/gin"
@@ -146,7 +147,7 @@ func (ctrl AuthController) Register(c *gin.Context) {
         return
     }
     if !lib.VerifyCode(email, form.Code) {
-        respFail(c, errCodeParam, "验证码错误或已过期")
+        respFail(c, errCodeParam, "验证角色不正确或已过期")
         return
     }
     nickname := strings.TrimSpace(form.Nickname)
@@ -185,6 +186,7 @@ func (ctrl AuthController) UpdateProfile(c *gin.Context) {
     var form struct {
         NickName     string `form:"nickname" json:"nickname"`
         HeadImageUri string `form:"headImageUri" json:"headImageUri"`
+        Tagline      string `form:"tagline" json:"tagline"`
     }
     _ = c.ShouldBind(&form)
     nickname := strings.TrimSpace(form.NickName)
@@ -192,7 +194,12 @@ func (ctrl AuthController) UpdateProfile(c *gin.Context) {
         respFail(c, errCodeParam, "昵称不能为空")
         return
     }
-    if err := new(User).UpdateProfile(u.Id, nickname, strings.TrimSpace(form.HeadImageUri)); err != nil {
+    tagline := strings.TrimSpace(form.Tagline)
+    if utf8.RuneCountInString(tagline) > 60 {
+        respFail(c, errCodeParam, "一句话标签最多 60 个字")
+        return
+    }
+    if err := new(User).UpdateProfile(u.Id, nickname, strings.TrimSpace(form.HeadImageUri), tagline); err != nil {
         respFail(c, errCodeServer, "保存失败")
         return
     }

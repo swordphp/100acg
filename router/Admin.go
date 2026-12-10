@@ -49,6 +49,11 @@ func AdminRouter(router *gin.Engine) {
         api.GET("/album/:id", CAlbums.AlbumsGetInfo)
         api.POST("/album/save", CAlbums.AlbumsSaveInfo)
 
+        //活动(时间轴)
+        api.GET("/activities", CAdminApi.Activities)
+        api.POST("/activity/save", CAdminApi.ActivitySave)
+        api.POST("/activity/remove", CAdminApi.ActivityRemove)
+
         //用户
         api.GET("/users", CUsers.Users)
         api.POST("/user/role", CAdminApi.UserRole)

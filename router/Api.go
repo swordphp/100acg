@@ -37,6 +37,8 @@ func ApiRouter(router *gin.Engine) {
         apiGroup.GET("/tag/:id/articles", publicApi.TagArticles)
         apiGroup.GET("/albums/:page", publicApi.Albums)
         apiGroup.GET("/album/:id", publicApi.AlbumInfo)
+        apiGroup.GET("/activities", publicApi.Activities)
+        apiGroup.GET("/members", publicApi.Members)
 
         //RSS 订阅
         apiGroup.GET("/rss", controller.CRss.Rss)

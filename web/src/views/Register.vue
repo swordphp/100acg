@@ -52,7 +52,7 @@ async function sendCode() {
 async function submit() {
   err.value = ''
   if (!f.email || !f.code || !f.password) {
-    err.value = '请填写邮箱、验证码和密码'
+    err.value = '请填写邮箱、验证角色和密码'
     return
   }
   loading.value = true
@@ -84,18 +84,18 @@ async function submit() {
       <div class="auth-wrap">
         <div class="auth-card">
           <h1 class="auth-title">加入社团</h1>
-          <p class="auth-sub">邮箱验证后即可注册成为成员</p>
+          <p class="auth-sub">邮箱会收到两个动漫角色名,填写正确即可注册</p>
           <form @submit.prevent="submit">
             <div class="field">
               <label>邮箱</label>
               <input v-model="f.email" class="input" type="email" placeholder="you@example.com" />
             </div>
             <div class="field">
-              <label>邮箱验证码</label>
+              <label>邮箱验证角色</label>
               <div class="row-inline">
-                <input v-model="f.code" class="input" placeholder="6 位验证码" />
+                <input v-model="f.code" class="input" placeholder="如:古河渚 康娜" />
                 <button type="button" class="btn" :disabled="sending || countdown > 0" @click="sendCode">
-                  {{ countdown > 0 ? `${countdown}s` : '发送验证码' }}
+                  {{ countdown > 0 ? `${countdown}s` : '发送角色名' }}
                 </button>
               </div>
             </div>

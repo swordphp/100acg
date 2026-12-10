@@ -16,7 +16,18 @@ type User struct {
     UpdateTime      time.Time `gorm:"column:updateTime" json:"-"`
     LastLogin       time.Time `gorm:"column:lastLogin" json:"-"`
     HeadImageUri    string    `gorm:"column:headImageUri" json:"headImageUri"`
+    Tagline         string    `gorm:"column:tagline;size:200" json:"tagline"`
     EmailVerify     int8      `gorm:"column:emailVerify" json:"-"`
+}
+
+// MemberCard 成员墙展示用的安全字段(不含邮箱/密码)
+type MemberCard struct {
+    Id           int       `gorm:"column:id" json:"id"`
+    NickName     string    `gorm:"column:nickName" json:"nickName"`
+    HeadImageUri string    `gorm:"column:headImageUri" json:"headImageUri"`
+    Tagline      string    `gorm:"column:tagline" json:"tagline"`
+    Role         string    `gorm:"column:role" json:"role"`
+    CreateTime   time.Time `gorm:"column:createTime" json:"createTime"`
 }
 
 func (User) TableName() string {
@@ -83,11 +94,12 @@ func (model User) UpdateLastLogin(id int) {
     ConnInstance.Model(&model).Where("id = ?", id).Update("lastLogin", time.Now())
 }
 
-// UpdateProfile 更新昵称 / 头像
-func (model User) UpdateProfile(id int, nickname, headImageUri string) error {
+// UpdateProfile 更新昵称 / 头像 / 一句话标签
+func (model User) UpdateProfile(id int, nickname, headImageUri, tagline string) error {
     return ConnInstance.Model(&model).Where("id = ?", id).Updates(map[string]interface{}{
         "nickName":     nickname,
         "headImageUri": headImageUri,
+        "tagline":      tagline,
         "updateTime":   time.Now(),
     }).Error
 }
@@ -108,6 +120,18 @@ func (model User) UpdateRole(id int, role string) error {
 // DeleteUser 删除用户
 func (model User) DeleteUser(id int) error {
     return ConnInstance.Where("id = ?", id).Delete(&model).Error
+}
+
+// GetMemberCards 返回成员墙数据(只取公开字段),按加入时间正序
+func (model User) GetMemberCards() (rows []MemberCard, err error) {
+    err = ConnInstance.Model(&User{}).
+        Select("id, nickName, headImageUri, tagline, role, createTime").
+        Order("id ASC").
+        Scan(&rows).Error
+    if err != nil {
+        Logf("get member cards err", "%v", err)
+    }
+    return
 }
 
 // MigrateRoles 兼容旧库:早期版本没有 role 字段,把空角色视为管理员

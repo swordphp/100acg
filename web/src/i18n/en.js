@@ -87,6 +87,7 @@ export default {
       articles: 'Articles',
       tags: 'Tags',
       albums: 'Albums',
+      activities: 'Events',
       settings: 'Settings',
       users: 'Users',
     },

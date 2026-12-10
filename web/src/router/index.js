@@ -9,6 +9,8 @@ import TagPage from '@/views/reader/TagPage.vue'
 import Albums from '@/views/reader/Albums.vue'
 import AlbumPage from '@/views/reader/AlbumPage.vue'
 import About from '@/views/reader/About.vue'
+import Activities from '@/views/reader/Activities.vue'
+import Members from '@/views/reader/Members.vue'
 import Install from '@/views/Install.vue'
 
 const routes = [
@@ -21,6 +23,8 @@ const routes = [
       { path: 'tag/:id', name: 'reader-tag', component: TagPage, props: true },
       { path: 'albums', name: 'reader-albums', component: Albums },
       { path: 'album/:id', name: 'reader-album', component: AlbumPage, props: true },
+      { path: 'activities', name: 'reader-activities', component: Activities },
+      { path: 'members', name: 'reader-members', component: Members },
       { path: 'about', name: 'about', component: About },
     ],
   },
@@ -54,6 +58,7 @@ const routes = [
       { path: 'article/:id', name: 'admin-article-edit', component: () => import('@/views/admin/ArticleEdit.vue'), props: true },
       { path: 'tags', name: 'admin-tags', component: () => import('@/views/admin/Tags.vue') },
       { path: 'albums', name: 'admin-albums', component: () => import('@/views/admin/AlbumsAdmin.vue') },
+      { path: 'activities', name: 'admin-activities', component: () => import('@/views/admin/ActivitiesAdmin.vue') },
       { path: 'settings', name: 'admin-settings', component: () => import('@/views/admin/Settings.vue') },
       { path: 'users', name: 'admin-users', component: () => import('@/views/admin/Users.vue') },
     ],
