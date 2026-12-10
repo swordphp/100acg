@@ -46,6 +46,39 @@ func parseGalleryImages(raw string) []string {
 	return out
 }
 
+// parseGalleryTagIds 解析相册标签 ID:兼容 JSON 数组、逗号分隔与空格分隔。
+func parseGalleryTagIds(raw string) []int {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	var ids []int
+	if strings.HasPrefix(raw, "[") {
+		_ = json.Unmarshal([]byte(raw), &ids)
+	} else {
+		for _, part := range strings.FieldsFunc(raw, func(r rune) bool {
+			return r == ',' || r == ' ' || r == '\n' || r == '\r'
+		}) {
+			if id, err := strconv.Atoi(strings.TrimSpace(part)); err == nil {
+				ids = append(ids, id)
+			}
+		}
+	}
+	out := make([]int, 0, len(ids))
+	seen := make(map[int]bool, len(ids))
+	for _, id := range ids {
+		if id <= 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+		if len(out) >= 20 {
+			break
+		}
+	}
+	return out
+}
+
 // saveGalleryForArticle 在文章保存后同步其关联图集:
 //   - 表单未提交图集字段时,只同步可见范围;
 //   - 标题与图片都为空时删除关联图集;
@@ -54,7 +87,8 @@ func saveGalleryForArticle(c *gin.Context, articleAuthorId int, articleId int, a
 	galleryModel := new(Gallery)
 	rawTitle, hasTitle := c.GetPostForm("galleryTitle")
 	rawImages, hasImages := c.GetPostForm("galleryImages")
-	if !hasTitle && !hasImages {
+	rawTags, hasTags := c.GetPostForm("galleryTagIds")
+	if !hasTitle && !hasImages && !hasTags {
 		galleryModel.SyncArticleVisibility(articleId, visibility)
 		return
 	}
@@ -99,8 +133,15 @@ func saveGalleryForArticle(c *gin.Context, articleAuthorId int, articleId int, a
 		AuthorId:    authorId,
 		Visibility:  visibility,
 	}
-	if _, err := galleryModel.SaveGallery(row, urls); err != nil {
+	galleryId, err := galleryModel.SaveGallery(row, urls)
+	if err != nil {
 		lib.Logf("save article gallery err", "%v", err)
+		return
+	}
+	if hasTags && galleryId > 0 {
+		if err := galleryModel.ReplaceTags(galleryId, parseGalleryTagIds(rawTags)); err != nil {
+			lib.Logf("save article gallery tags err", "%v", err)
+		}
 	}
 }
 
@@ -160,6 +201,12 @@ func (ctrl AdminApiController) GallerySave(c *gin.Context) {
 	if err != nil {
 		respFail(c, errCodeServer, err.Error())
 		return
+	}
+	if raw, ok := c.GetPostForm("tagIds"); ok {
+		if err := new(Gallery).ReplaceTags(galleryId, parseGalleryTagIds(raw)); err != nil {
+			respFail(c, errCodeServer, "保存相册标签失败")
+			return
+		}
 	}
 	respOK(c, gin.H{"galleryId": galleryId})
 }

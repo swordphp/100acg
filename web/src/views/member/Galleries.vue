@@ -12,7 +12,14 @@ const editing = ref(false)
 const saving = ref(false)
 const uploading = ref(false)
 const err = ref('')
-const form = reactive({ id: 0, title: '', description: '', visibility: 'member', images: [] })
+const form = reactive({ id: 0, title: '', description: '', visibility: 'member', images: [], tagIds: [] })
+const tagsList = ref([])
+
+function toggleTag(id) {
+  const i = form.tagIds.indexOf(id)
+  if (i >= 0) form.tagIds.splice(i, 1)
+  else form.tagIds.push(id)
+}
 
 function visLabel(v) {
   if (v === 'public') return t('memberGallery.visibilityPublic')
@@ -33,7 +40,7 @@ async function load() {
 }
 
 function startCreate() {
-  Object.assign(form, { id: 0, title: '', description: '', visibility: 'member', images: [] })
+  Object.assign(form, { id: 0, title: '', description: '', visibility: 'member', images: [], tagIds: [] })
   err.value = ''
   editing.value = true
 }
@@ -52,6 +59,7 @@ async function startEdit(g) {
       description: row.description || '',
       visibility: row.visibility || 'member',
       images: (row.images || []).map((i) => (typeof i === 'string' ? i : i.url)),
+      tagIds: (row.tags || []).map((t) => t.id),
     })
     editing.value = true
   } catch (e) {
@@ -102,6 +110,7 @@ async function save() {
       description: form.description,
       visibility: form.visibility,
       images: JSON.stringify(form.images),
+      tagIds: form.tagIds.join(','),
     })
     editing.value = false
     await load()
@@ -122,7 +131,14 @@ async function remove(g) {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  load()
+  try {
+    tagsList.value = (await api.memberTags()) || []
+  } catch (e) {
+    tagsList.value = []
+  }
+})
 </script>
 
 <template>
@@ -173,6 +189,22 @@ onMounted(load)
         </div>
         <p v-else class="muted" style="font-size:13px">{{ $t('memberGallery.noImages') }}</p>
       </div>
+      <div class="field">
+        <label>{{ $t('memberGallery.tags') }}</label>
+        <div v-if="tagsList.length" class="tag-pills">
+          <button
+            v-for="tag in tagsList"
+            :key="tag.id"
+            type="button"
+            class="tag-pill"
+            :class="{ on: form.tagIds.includes(tag.id) }"
+            @click="toggleTag(tag.id)"
+          >
+            {{ tag.tagName }}
+          </button>
+        </div>
+        <span v-else class="muted" style="font-size:13px">{{ $t('memberGallery.noTags') }}</span>
+      </div>
       <div style="display:flex;gap:10px;justify-content:flex-end">
         <button class="btn" @click="cancel">{{ $t('common.cancel') }}</button>
         <button class="btn primary" :disabled="saving" @click="save">
@@ -191,6 +223,7 @@ onMounted(load)
             <div class="muted" style="font-size:13px">
               {{ fmtDate(g.updateTime, true) }} · {{ $t('memberGallery.count', { n: (g.images || []).length }) }}
               <span class="badge" style="margin-left:8px">{{ visLabel(g.visibility) }}</span>
+              <span v-for="tag in (g.tags || [])" :key="tag.id" class="badge" style="margin-left:6px">{{ tag.tagName }}</span>
               <span v-if="g.articleId" class="badge" style="margin-left:8px">{{ $t('memberGallery.linkedArticle', { id: g.articleId }) }}</span>
             </div>
           </div>
@@ -218,4 +251,12 @@ onMounted(load)
   font-size: 16px; line-height: 1; padding: 2px 5px;
 }
 .mg-ops .del { color: #ff8a9b; }
+.tag-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag-pill {
+  padding: 5px 14px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--card); color: var(--fg-soft); font-size: 13px; line-height: 1.5;
+  cursor: pointer; transition: border-color .15s ease, color .15s ease, background .15s ease;
+}
+.tag-pill:hover { border-color: var(--accent); color: var(--accent); }
+.tag-pill.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 </style>

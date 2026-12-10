@@ -8,12 +8,13 @@ import { fmtDate } from '@/utils/format'
 
 const { t } = useI18n()
 const galleries = ref([])
+const tagsList = ref([])
 const loading = ref(false)
 const dialog = ref(false)
 const saving = ref(false)
 const uploading = ref(false)
 const urlInput = ref('')
-const form = reactive({ id: 0, title: '', description: '', visibility: 'member', articleId: 0, images: [] })
+const form = reactive({ id: 0, title: '', description: '', visibility: 'member', articleId: 0, images: [], tagIds: [] })
 
 function visLabel(v) {
   if (v === 'public') return t('article.visibilityPublic')
@@ -29,7 +30,9 @@ function visType(v) {
 async function load() {
   loading.value = true
   try {
-    galleries.value = (await api.adminGalleries()) || []
+    const [rows, tags] = await Promise.all([api.adminGalleries(), api.adminTags()])
+    galleries.value = rows || []
+    tagsList.value = tags || []
   } catch (e) {
     ElMessage.error(e.message || t('common.loadFailed'))
   } finally {
@@ -38,7 +41,7 @@ async function load() {
 }
 
 function openCreate() {
-  Object.assign(form, { id: 0, title: '', description: '', visibility: 'member', articleId: 0, images: [] })
+  Object.assign(form, { id: 0, title: '', description: '', visibility: 'member', articleId: 0, images: [], tagIds: [] })
   urlInput.value = ''
   dialog.value = true
 }
@@ -51,6 +54,7 @@ function openEdit(row) {
     visibility: row.visibility || 'member',
     articleId: row.articleId || 0,
     images: (row.images || []).map((i) => (typeof i === 'string' ? i : i.url)),
+    tagIds: (row.tags || []).map((t) => t.id),
   })
   urlInput.value = ''
   dialog.value = true
@@ -99,6 +103,7 @@ async function submit() {
       visibility: form.visibility,
       articleId: form.articleId || 0,
       images: JSON.stringify(form.images),
+      tagIds: form.tagIds.join(','),
     })
     ElMessage.success(t('common.saved'))
     dialog.value = false
@@ -143,6 +148,12 @@ onMounted(load)
         <el-tag :type="visType(row.visibility)" size="small">{{ visLabel(row.visibility) }}</el-tag>
       </template>
     </el-table-column>
+    <el-table-column :label="$t('gallery.tags')" min-width="160">
+      <template #default="{ row }">
+        <el-tag v-for="tag in (row.tags || [])" :key="tag.id" size="small" style="margin:0 6px 4px 0">{{ tag.tagName }}</el-tag>
+        <span v-if="!(row.tags || []).length" class="muted">—</span>
+      </template>
+    </el-table-column>
     <el-table-column :label="$t('gallery.linkedArticle')" width="150">
       <template #default="{ row }">
         <router-link v-if="row.articleId" :to="{ name: 'admin-article-edit', params: { id: row.articleId } }">
@@ -177,6 +188,11 @@ onMounted(load)
           <el-option :label="$t('article.visibilityPrivate')" value="private" />
         </el-select>
         <span v-if="form.articleId > 0" class="muted" style="margin-left:10px">{{ $t('gallery.visibilityFollowsArticle') }}</span>
+      </el-form-item>
+      <el-form-item :label="$t('gallery.tags')">
+        <el-select v-model="form.tagIds" multiple filterable clearable style="width:100%" :placeholder="$t('gallery.tagsPh')">
+          <el-option v-for="tag in tagsList" :key="tag.id" :label="tag.tagName" :value="tag.id" />
+        </el-select>
       </el-form-item>
       <el-form-item :label="$t('gallery.images')">
         <div class="images-editor">

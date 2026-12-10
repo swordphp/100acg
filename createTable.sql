@@ -96,6 +96,15 @@ CREATE TABLE `happyblog_tblGalleryImage` (
   KEY `idx_gallery_image_gallery` (`galleryId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+/*Table structure for table `happyblog_tblGalleryTag` */
+
+CREATE TABLE `happyblog_tblGalleryTag` (
+  `galleryId` int(10) NOT NULL COMMENT 'gallery id',
+  `tagId` int(10) NOT NULL COMMENT 'tag id',
+  PRIMARY KEY (`galleryId`, `tagId`),
+  KEY `idx_gallery_tag_tag` (`tagId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 /*Table structure for table `happyblog_tblTag` */
 
 CREATE TABLE `happyblog_tblTag` (

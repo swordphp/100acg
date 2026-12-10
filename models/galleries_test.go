@@ -18,7 +18,7 @@ func setupGalleryTestDB(t *testing.T) *gorm.DB {
 	if err != nil {
 		t.Fatalf("open db: %v", err)
 	}
-	if err := db.AutoMigrate(&User{}, &Article{}, &Gallery{}, &GalleryImage{}); err != nil {
+	if err := db.AutoMigrate(&User{}, &Article{}, &Gallery{}, &GalleryImage{}, &GalleryTag{}, &Tags{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	old := ConnInstance
@@ -157,5 +157,57 @@ func TestGalleryUpdateReplacesImagesAndSyncVisibility(t *testing.T) {
 	(Gallery{}).DeleteByArticle(articleId)
 	if _, err := (Gallery{}).GetGalleryInfo(linkedId); err == nil {
 		t.Fatalf("gallery should be deleted with article")
+	}
+}
+
+func TestGalleryTags(t *testing.T) {
+	db := setupGalleryTestDB(t)
+
+	tagA := Tags{TagName: "吐槽"}
+	tagB := Tags{TagName: "活动留念"}
+	for _, tag := range []*Tags{&tagA, &tagB} {
+		if err := db.Create(tag).Error; err != nil {
+			t.Fatalf("create tag: %v", err)
+		}
+	}
+
+	id, err := (Gallery{}).SaveGallery(Gallery{Title: "tagged", Visibility: VisibilityPublic}, []string{"a.jpg"})
+	if err != nil {
+		t.Fatalf("save gallery: %v", err)
+	}
+
+	// 不存在的标签会被忽略
+	if err := (Gallery{}).ReplaceTags(id, []int{tagA.Id, tagB.Id, 9999, tagA.Id}); err != nil {
+		t.Fatalf("replace tags: %v", err)
+	}
+	row, _ := (Gallery{}).GetGalleryInfo(id)
+	if len(row.Tags) != 2 {
+		t.Fatalf("tags = %+v, want 2", row.Tags)
+	}
+	if row.Tags[0].TagName != "吐槽" || row.Tags[1].TagName != "活动留念" {
+		t.Fatalf("tags = %+v", row.Tags)
+	}
+
+	// 再次替换时旧关联被清掉
+	if err := (Gallery{}).ReplaceTags(id, []int{tagB.Id}); err != nil {
+		t.Fatalf("replace tags again: %v", err)
+	}
+	row, _ = (Gallery{}).GetGalleryInfo(id)
+	if len(row.Tags) != 1 || row.Tags[0].TagName != "活动留念" {
+		t.Fatalf("tags after replace = %+v", row.Tags)
+	}
+
+	// 列表查询同样带出标签
+	rows, _ := (Gallery{}).GetGalleriesForViewer(ArticleViewer{}, 0)
+	if len(rows) != 1 || len(rows[0].Tags) != 1 {
+		t.Fatalf("list tags = %+v", rows)
+	}
+
+	// 删除相册时清理标签关联
+	(Gallery{}).RemoveGallery(id)
+	var count int64
+	db.Model(&GalleryTag{}).Where("galleryId = ?", id).Count(&count)
+	if count != 0 {
+		t.Fatalf("gallery tags left = %d", count)
 	}
 }

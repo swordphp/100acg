@@ -67,6 +67,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       <div class="gallery-intro">
         <h1 class="gallery-title">{{ gallery.title }}</h1>
         <p v-if="gallery.description" class="gallery-desc">{{ gallery.description }}</p>
+        <div v-if="(gallery.tags || []).length" class="gallery-tags">
+          <span v-for="tag in gallery.tags" :key="tag.id" class="gallery-tag">{{ tag.tagName }}</span>
+        </div>
         <p class="muted">
           {{ $t('reader.galleries.count', { n: images.length }) }}
           <template v-if="gallery.articleId">
@@ -105,6 +108,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .gallery-intro { text-align: center; max-width: 720px; }
 .gallery-title { font-size: clamp(24px, 3.6vw, 34px); margin: 0 0 10px; }
 .gallery-desc { color: var(--fg-soft); margin: 0 0 8px; }
+.gallery-tags { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 4px 0 10px; }
+.gallery-tag {
+  font-size: 12px; padding: 3px 12px; border-radius: 999px;
+  border: 1px solid var(--border); color: var(--fg-soft); background: var(--card);
+}
 .gallery-thumbs {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
