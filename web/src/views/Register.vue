@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useSiteStore } from '@/stores/site'
 import LangSwitch from '@/components/LangSwitch.vue'
 import ThemeSwitch from '@/components/ThemeSwitch.vue'
+import logoUrl from '@/assets/logo.png'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -72,7 +73,9 @@ async function submit() {
   <div class="reader-layout">
     <header class="site-header">
       <div class="container bar">
-        <router-link class="brand" to="/">{{ site.sitename }}</router-link>
+        <router-link class="brand" to="/">
+          <img class="brand-logo" :src="logoUrl" :alt="site.sitename" />
+        </router-link>
         <div class="nav-right">
           <ThemeSwitch />
           <LangSwitch />

@@ -88,12 +88,12 @@ html[data-theme="light"] .reader-layout::before { opacity: .5; }
   border-bottom: 1px solid var(--border);
 }
 .site-header .bar { display: flex; align-items: center; gap: 16px; padding: 14px 0; }
-.brand {
-  font-size: 22px; font-weight: 800; letter-spacing: -.02em;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-}
+.brand { display: inline-flex; align-items: center; }
 .brand:hover { text-decoration: none; }
+.brand-logo {
+  display: block; height: 38px; width: auto;
+  border-radius: 8px; image-rendering: pixelated;
+}
 .site-nav { display: flex; gap: 18px; align-items: center; font-size: 15px; margin-left: 6px; }
 .site-nav a { color: var(--fg-soft); font-weight: 600; padding: 4px 2px; transition: color .15s; }
 .site-nav a:hover { color: var(--accent); text-decoration: none; }
