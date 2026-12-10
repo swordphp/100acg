@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useSiteStore } from '@/stores/site'
 import LangSwitch from '@/components/LangSwitch.vue'
 import ThemeSwitch from '@/components/ThemeSwitch.vue'
+import logoUrl from '@/assets/logo.png'
 
 const auth = useAuthStore()
 const site = useSiteStore()
@@ -25,16 +26,18 @@ async function onLogout() {
   <div class="reader-layout">
     <header class="site-header">
       <div class="container bar">
-        <router-link class="brand" to="/">{{ site.sitename }}</router-link>
+        <router-link class="brand" to="/">
+          <img class="brand-logo" :src="logoUrl" :alt="site.sitename" />
+        </router-link>
         <nav class="site-nav">
-          <router-link to="/">首页</router-link>
-          <router-link to="/member">我的空间</router-link>
-          <router-link to="/member/new">写文章</router-link>
+          <router-link to="/">{{ $t('nav.home') }}</router-link>
+          <router-link to="/member">{{ $t('nav.mySpace') }}</router-link>
+          <router-link to="/member/new">{{ $t('memberArea.write') }}</router-link>
         </nav>
         <div class="nav-right">
           <ThemeSwitch />
           <LangSwitch />
-          <button class="btn small ghost" @click="onLogout">退出</button>
+          <button class="btn small ghost" @click="onLogout">{{ $t('nav.logout') }}</button>
         </div>
       </div>
     </header>
@@ -43,6 +46,6 @@ async function onLogout() {
       <div class="container"><router-view /></div>
     </main>
 
-    <footer class="site-footer">会员中心 · {{ site.sitename }}</footer>
+    <footer class="site-footer">{{ $t('memberArea.center') }} · {{ site.sitename }}</footer>
   </div>
 </template>

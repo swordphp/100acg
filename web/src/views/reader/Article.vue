@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { marked } from 'marked'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
@@ -7,6 +8,7 @@ import { fmtDate } from '@/utils/format'
 
 const props = defineProps({ id: { type: [String, Number], required: true } })
 
+const { t } = useI18n()
 const auth = useAuthStore()
 const article = ref(null)
 const tags = ref([])
@@ -62,19 +64,19 @@ async function submitComment() {
     commentText.value = ''
     await loadComments(Number(props.id))
   } catch (e) {
-    alert(e.message || '评论失败')
+    alert(e.message || t('reader.article.commentFailed'))
   } finally {
     sending.value = false
   }
 }
 
 async function removeComment(c) {
-  if (!confirm('删除这条评论?')) return
+  if (!confirm(t('reader.article.confirmDel'))) return
   try {
     await api.removeComment(c.id)
     await loadComments(Number(props.id))
   } catch (e) {
-    alert(e.message || '删除失败')
+    alert(e.message || t('reader.article.delFailed'))
   }
 }
 
@@ -86,10 +88,10 @@ onMounted(() => {
 </script>
 
 <template>
-  <router-link to="/" class="back-link">« 返回首页</router-link>
+  <router-link to="/" class="back-link">{{ $t('reader.backHome') }}</router-link>
 
-  <div v-if="loading" class="empty">加载中…</div>
-  <div v-else-if="notFound" class="empty">文章不存在,或尚未发布。</div>
+  <div v-if="loading" class="empty">{{ $t('common.loading') }}</div>
+  <div v-else-if="notFound" class="empty">{{ $t('reader.notFoundArticle') }}</div>
 
   <template v-else>
     <article class="article">
@@ -101,14 +103,14 @@ onMounted(() => {
         <router-link v-for="t in tags" :key="t.id" class="tag-badge" :to="`/tag/${t.id}`">{{ t.tagName }}</router-link>
       </div>
       <div v-if="album" class="muted" style="margin-bottom:10px;font-size:13px">
-        专辑:<router-link :to="`/album/${album.id}`">{{ album.albumName }}</router-link>
+        {{ $t('reader.albumOf') }}<router-link :to="`/album/${album.id}`">{{ album.albumName }}</router-link>
       </div>
       <hr />
       <div class="article-content" v-html="contentHtml"></div>
     </article>
 
     <section class="comments">
-      <h3>评论 {{ comments.length ? `(${comments.length})` : '' }}</h3>
+      <h3>{{ $t('reader.article.comments') }} {{ comments.length ? `(${comments.length})` : '' }}</h3>
 
       <div v-if="comments.length">
         <div v-for="c in comments" :key="c.id" class="comment">
@@ -118,26 +120,26 @@ onMounted(() => {
           </div>
           <div class="comment-body">
             <div class="comment-head">
-              <b>{{ c.userInfo && c.userInfo.nickName || '匿名' }}</b>
+              <b>{{ c.userInfo && c.userInfo.nickName || $t('reader.article.anonymous') }}</b>
               <span>{{ fmtDate(c.createTime, true) }}</span>
-              <button v-if="canDelete(c)" class="btn small ghost" style="margin-left:auto" @click="removeComment(c)">删除</button>
+              <button v-if="canDelete(c)" class="btn small ghost" style="margin-left:auto" @click="removeComment(c)">{{ $t('common.del') }}</button>
             </div>
             <div class="comment-text">{{ c.content }}</div>
           </div>
         </div>
       </div>
-      <p v-else class="muted">还没有评论,来抢沙发吧。</p>
+      <p v-else class="muted">{{ $t('reader.article.noComments') }}</p>
 
       <div v-if="auth.isLoggedIn()" class="comment-form">
-        <textarea v-model="commentText" class="input" placeholder="写下你的评论…(最多 1000 字)" maxlength="1000"></textarea>
+        <textarea v-model="commentText" class="input" :placeholder="$t('reader.article.ph')" maxlength="1000"></textarea>
         <div style="text-align:right">
           <button class="btn primary" :disabled="sending || !commentText.trim()" @click="submitComment">
-            {{ sending ? '发送中…' : '发表评论' }}
+            {{ sending ? $t('reader.article.sending') : $t('reader.article.submit') }}
           </button>
         </div>
       </div>
       <p v-else class="muted" style="margin-top:16px">
-        <router-link to="/login">登录</router-link> 后参与评论。
+        <router-link to="/login">{{ $t('reader.article.login') }}</router-link>{{ $t('reader.article.afterLogin') }}
       </p>
     </section>
   </template>

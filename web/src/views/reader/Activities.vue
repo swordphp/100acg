@@ -39,16 +39,16 @@ onMounted(async () => {
 
 <template>
   <section class="timeline-hero">
-    <h1 class="timeline-title">活动时间轴</h1>
-    <p class="timeline-sub">社团的过往精彩与近期预告,都在这条时间线上。</p>
+    <h1 class="timeline-title">{{ $t('reader.activities.title') }}</h1>
+    <p class="timeline-sub">{{ $t('reader.activities.sub') }}</p>
   </section>
 
   <WaveDivider />
 
-  <div v-if="loading" class="empty">加载中…</div>
+  <div v-if="loading" class="empty">{{ $t('common.loading') }}</div>
   <template v-else>
     <section v-if="upcoming.length" class="timeline-group">
-      <h2 class="timeline-group-title">近期预告</h2>
+      <h2 class="timeline-group-title">{{ $t('reader.activities.upcoming') }}</h2>
       <div class="timeline">
         <article
           v-for="(a, i) in upcoming"
@@ -71,7 +71,7 @@ onMounted(async () => {
     </section>
 
     <section v-if="past.length" class="timeline-group">
-      <h2 class="timeline-group-title">往期回顾</h2>
+      <h2 class="timeline-group-title">{{ $t('reader.activities.past') }}</h2>
       <div class="timeline">
         <article
           v-for="(a, i) in past"
@@ -94,7 +94,7 @@ onMounted(async () => {
     </section>
 
     <p v-if="!upcoming.length && !past.length" class="empty">
-      还没有活动记录,敬请期待。
+      {{ $t('reader.activities.empty') }}
     </p>
   </template>
 </template>

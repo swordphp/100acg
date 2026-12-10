@@ -1,10 +1,12 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { uploadImage } from '@/utils/qiniu'
 import { fmtDate } from '@/utils/format'
 
+const { t } = useI18n()
 const auth = useAuthStore()
 const articles = ref([])
 const loading = ref(false)
@@ -44,7 +46,7 @@ async function onAvatar(ev) {
   try {
     profile.headImageUri = await uploadImage(file)
   } catch (e) {
-    alert(e.message || '上传失败')
+    alert(e.message || t('memberArea.uploadFailed'))
   } finally {
     uploadingAvatar.value = false
     ev.target.value = ''
@@ -57,9 +59,9 @@ async function saveProfile() {
   try {
     const u = await api.authProfile(profile)
     auth.user = u
-    msg.value = '资料已保存'
+    msg.value = t('memberArea.saved')
   } catch (e) {
-    msg.value = e.message || '保存失败'
+    msg.value = e.message || t('memberArea.saveFailed')
   } finally {
     savingProfile.value = false
   }
@@ -68,26 +70,26 @@ async function saveProfile() {
 async function changePassword() {
   msg.value = ''
   if (!pw.oldPassword || !pw.newPassword) {
-    msg.value = '请填写原密码和新密码'
+    msg.value = t('memberArea.needPasswords')
     return
   }
   try {
     await api.authPassword(pw)
     pw.oldPassword = ''
     pw.newPassword = ''
-    msg.value = '密码已修改'
+    msg.value = t('memberArea.passwordChanged')
   } catch (e) {
-    msg.value = e.message || '修改失败'
+    msg.value = e.message || t('memberArea.changeFailed')
   }
 }
 
 async function removeArticle(a) {
-  if (!confirm(`删除文章「${a.title}」?`)) return
+  if (!confirm(t('memberArea.confirmDel', { title: a.title }))) return
   try {
     await api.memberArticleRemove(a.id)
     loadArticles()
   } catch (e) {
-    alert(e.message || '删除失败')
+    alert(e.message || t('memberArea.delFailed'))
   }
 }
 </script>
@@ -99,66 +101,66 @@ async function removeArticle(a) {
       <span v-else>{{ (profile.nickname || '?').slice(0, 1) }}</span>
     </div>
     <div>
-      <div class="member-name">{{ profile.nickname || '成员' }}</div>
+      <div class="member-name">{{ profile.nickname || $t('memberArea.member') }}</div>
       <div class="member-sub">{{ auth.user && auth.user.accountEmail }}</div>
       <div v-if="profile.tagline" class="member-sub">「{{ profile.tagline }}」</div>
     </div>
   </div>
 
   <div class="panel">
-    <h2>个人资料</h2>
+    <h2>{{ $t('memberArea.home') }}</h2>
     <div class="field">
-      <label>头像</label>
+      <label>{{ $t('memberArea.avatar') }}</label>
       <div style="display:flex;align-items:center;gap:12px">
         <label class="btn small" style="cursor:pointer">
-          {{ uploadingAvatar ? '上传中…' : '上传头像' }}
+          {{ uploadingAvatar ? $t('memberArea.uploading') : $t('memberArea.uploadAvatar') }}
           <input type="file" accept="image/*" hidden @change="onAvatar" />
         </label>
-        <span class="muted" v-if="profile.headImageUri">已设置</span>
+        <span class="muted" v-if="profile.headImageUri">{{ $t('memberArea.set') }}</span>
       </div>
     </div>
     <div class="field">
-      <label>昵称</label>
+      <label>{{ $t('memberArea.nickname') }}</label>
       <input v-model="profile.nickname" class="input" />
     </div>
     <div class="field">
-      <label>一句话标签(会显示在成员墙,最多 60 字)</label>
-      <input v-model="profile.tagline" class="input" maxlength="60" placeholder="例如:本命是鹿乃子,永远在补番" />
+      <label>{{ $t('memberArea.tagline') }}</label>
+      <input v-model="profile.tagline" class="input" maxlength="60" :placeholder="$t('memberArea.taglinePh')" />
     </div>
     <div class="field">
-      <label>邮箱(不可修改)</label>
+      <label>{{ $t('memberArea.email') }}</label>
       <input :value="auth.user && auth.user.accountEmail" class="input" disabled />
     </div>
-    <button class="btn primary" :disabled="savingProfile" @click="saveProfile">保存资料</button>
+    <button class="btn primary" :disabled="savingProfile" @click="saveProfile">{{ $t('memberArea.saveProfile') }}</button>
   </div>
 
   <div class="panel">
-    <h2>修改密码</h2>
-    <div class="field"><label>原密码</label><input v-model="pw.oldPassword" class="input" type="password" /></div>
-    <div class="field"><label>新密码(至少 6 位)</label><input v-model="pw.newPassword" class="input" type="password" /></div>
-    <button class="btn" @click="changePassword">修改密码</button>
+    <h2>{{ $t('memberArea.passwordTitle') }}</h2>
+    <div class="field"><label>{{ $t('memberArea.oldPassword') }}</label><input v-model="pw.oldPassword" class="input" type="password" /></div>
+    <div class="field"><label>{{ $t('memberArea.newPassword') }}</label><input v-model="pw.newPassword" class="input" type="password" /></div>
+    <button class="btn" @click="changePassword">{{ $t('memberArea.changePassword') }}</button>
   </div>
 
   <div class="panel">
     <div class="section-head" style="margin-bottom:12px">
-      <h2 style="margin:0">我的文章</h2>
-      <router-link to="/member/new" class="btn small primary">写文章</router-link>
+      <h2 style="margin:0">{{ $t('memberArea.myArticles') }}</h2>
+      <router-link to="/member/new" class="btn small primary">{{ $t('memberArea.write') }}</router-link>
     </div>
     <p v-if="msg" class="muted">{{ msg }}</p>
-    <div v-if="loading" class="muted">加载中…</div>
+    <div v-if="loading" class="muted">{{ $t('common.loading') }}</div>
     <template v-else>
       <div v-for="a in articles" :key="a.id" class="list-row">
         <div class="grow">
           <router-link :to="`/article/${a.id}`"><b>{{ a.title }}</b></router-link>
           <div class="muted" style="font-size:13px">
             {{ fmtDate(a.updateTime, true) }}
-            <span class="badge" :class="{ draft: a.pubStatus !== 1 }" style="margin-left:8px">{{ a.pubStatus === 1 ? '已发布' : '草稿' }}</span>
+            <span class="badge" :class="{ draft: a.pubStatus !== 1 }" style="margin-left:8px">{{ a.pubStatus === 1 ? $t('memberArea.published') : $t('memberArea.draft') }}</span>
           </div>
         </div>
-        <router-link :to="`/member/edit/${a.id}`" class="btn small">编辑</router-link>
-        <button class="btn small ghost" @click="removeArticle(a)">删除</button>
+        <router-link :to="`/member/edit/${a.id}`" class="btn small">{{ $t('memberArea.edit') }}</router-link>
+        <button class="btn small ghost" @click="removeArticle(a)">{{ $t('memberArea.delete') }}</button>
       </div>
-      <p v-if="!articles.length" class="empty">还没有文章,去写一篇吧。</p>
+      <p v-if="!articles.length" class="empty">{{ $t('memberArea.empty') }}</p>
     </template>
   </div>
 </template>

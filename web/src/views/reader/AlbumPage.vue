@@ -31,15 +31,15 @@ onMounted(() => load(route.params.id || props.id))
 </script>
 
 <template>
-  <router-link to="/albums" class="back-link">« 全部相册</router-link>
+  <router-link to="/albums" class="back-link">{{ $t('reader.allAlbums') }}</router-link>
 
-  <div v-if="loading" class="empty">加载中…</div>
-  <div v-else-if="notFound" class="empty">相册不存在或未公开。</div>
+  <div v-if="loading" class="empty">{{ $t('common.loading') }}</div>
+  <div v-else-if="notFound" class="empty">{{ $t('reader.notFoundAlbum') }}</div>
 
   <template v-else>
     <div class="section-head">
       <h2>{{ album.albumName }}</h2>
-      <span class="more">{{ articles.length }} 篇作品</span>
+      <span class="more">{{ $t('reader.albums.count', { n: articles.length }) }}</span>
     </div>
     <div class="post-grid">
       <router-link v-for="a in articles" :key="a.id" class="post-card" :to="`/article/${a.id}`">
@@ -48,6 +48,6 @@ onMounted(() => load(route.params.id || props.id))
         <div v-if="a.brief" class="post-brief">{{ a.brief }}</div>
       </router-link>
     </div>
-    <p v-if="!articles.length" class="empty">该相册下还没有已发布作品。</p>
+    <p v-if="!articles.length" class="empty">{{ $t('reader.noAlbumArticles') }}</p>
   </template>
 </template>

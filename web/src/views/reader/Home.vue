@@ -43,11 +43,11 @@ onMounted(() => {
   <section class="hero">
     <div class="hero-inner">
       <h1 class="hero-title">{{ site.sitename }}</h1>
-      <p class="hero-sub">{{ site.sitedesc || '动漫社团的对外网站 · 作品、活动与成员社区' }}</p>
+      <p class="hero-sub">{{ site.sitedesc || $t('reader.home.sub') }}</p>
       <div class="hero-cta">
-        <router-link to="/register" class="btn primary">加入我们</router-link>
-        <router-link to="/albums" class="btn">浏览相册</router-link>
-        <router-link to="/about" class="btn ghost">关于社团</router-link>
+        <router-link to="/register" class="btn primary">{{ $t('reader.home.join') }}</router-link>
+        <router-link to="/albums" class="btn">{{ $t('reader.home.albums') }}</router-link>
+        <router-link to="/about" class="btn ghost">{{ $t('reader.home.about') }}</router-link>
       </div>
     </div>
   </section>
@@ -56,11 +56,11 @@ onMounted(() => {
 
   <section class="section">
     <div class="section-head">
-      <h2>最新作品</h2>
-      <span class="more">共 {{ articles.length }} 篇</span>
+      <h2>{{ $t('reader.home.latest') }}</h2>
+      <span class="more">{{ $t('reader.home.total', { n: articles.length }) }}</span>
     </div>
 
-    <div v-if="loading" class="empty">加载中…</div>
+    <div v-if="loading" class="empty">{{ $t('common.loading') }}</div>
     <template v-else>
       <div class="post-grid">
         <router-link v-for="a in articles" :key="a.id" class="post-card" :to="`/article/${a.id}`">
@@ -69,12 +69,12 @@ onMounted(() => {
           <div v-if="a.brief" class="post-brief">{{ a.brief }}</div>
         </router-link>
       </div>
-      <p v-if="!articles.length" class="empty">还没有已发布的作品。</p>
+      <p v-if="!articles.length" class="empty">{{ $t('reader.noArticles') }}</p>
 
       <nav v-if="page > 1 || articles.length === pageSize" class="pager">
-        <button class="btn" :disabled="page <= 1" @click="goPage(page - 1)">« 上一页</button>
-        <span class="muted">第 {{ page }} 页</span>
-        <button class="btn" :disabled="articles.length < pageSize" @click="goPage(page + 1)">下一页 »</button>
+        <button class="btn" :disabled="page <= 1" @click="goPage(page - 1)">{{ $t('reader.prevPage') }}</button>
+        <span class="muted">{{ $t('reader.pageN', { page }) }}</span>
+        <button class="btn" :disabled="articles.length < pageSize" @click="goPage(page + 1)">{{ $t('reader.nextPage') }}</button>
       </nav>
     </template>
   </section>
