@@ -178,6 +178,31 @@ func (Article) GetArticleListView(viewer ArticleViewer, page int) (rows []Articl
 }
 
 /**
+ * 获取首页混合流用的已发布文章(按更新时间倒序,最多 limit 条)
+ *
+ * param: ArticleViewer viewer 读者身份
+ * param: int limit
+ * return: []Article
+ * return: error
+ */
+func (Article) GetPublishedArticlesForFeed(viewer ArticleViewer, limit int) (rows []Article, err error) {
+	if limit <= 0 {
+		return
+	}
+	q := ConnInstance.Select("id,title,createTime,updateTime,authorId,brief,keywords,headimage,uri,visibility").
+		Preload("AuthorInfo").
+		Where("pubStatus = ? and independPage <> ?", 1, 1)
+	if cond, args := viewer.visibilityCond(); cond != "" {
+		q = q.Where(cond, args...)
+	}
+	err = q.Order("updateTime DESC, id DESC").Limit(limit).Find(&rows).Error
+	if err != nil {
+		Logf("get feed articles err", "%v", err)
+	}
+	return
+}
+
+/**
  * 通过一组文章ID获取已发布且对当前读者可见的文章(供标签页/专辑页使用),按更新时间倒序
  *
  * param: ArticleViewer viewer 读者身份

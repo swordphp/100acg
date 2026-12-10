@@ -67,6 +67,7 @@ const target = computed(() => props.to || `/gallery/${props.gallery.id}`)
   display: block;
   width: 100%;
   max-width: 540px;
+  margin: 0 auto;
   height: 320px;
   background: radial-gradient(circle at 50% 35%, #2b303b 0%, #171a21 100%);
   border-radius: 16px;

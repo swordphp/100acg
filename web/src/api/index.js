@@ -36,6 +36,7 @@ export const api = {
   // ---- 读者端公开接口 ----
   siteInfo: () => call(http.get('/api/siteinfo')),
   pubArticleList: (page = 1) => call(http.get(`/api/article/list/${page}`)),
+  pubFeed: (page = 1) => call(http.get(`/api/feed/${page}`)),
   pubArticleInfo: (id) => call(http.get(`/api/article/info/${id}`)),
   pubTags: () => call(http.get('/api/tags')),
   pubTagArticles: (id) => call(http.get(`/api/tag/${id}/articles`)),
@@ -63,6 +64,10 @@ export const api = {
   memberArticleSave: (data) => call(http.post('/api/member/article/save', form(data))),
   memberArticleRemove: (id) => call(http.post('/api/member/article/remove', form({ id }))),
   memberTags: () => call(http.get('/api/member/tags')),
+  memberGalleries: () => call(http.get('/api/member/galleries')),
+  memberGalleryEdit: (id) => call(http.get(`/api/member/gallery/${id}`)),
+  memberGallerySave: (data) => call(http.post('/api/member/gallery/save', form(data))),
+  memberGalleryRemove: (id) => call(http.post('/api/member/gallery/remove', form({ id }))),
   memberInvites: () => call(http.get('/api/member/invites')),
   memberInviteGenerate: () => call(http.post('/api/member/invite/generate')),
   addComment: (articleId, content) => call(http.post('/api/member/comment/add', form({ articleId, content }))),
