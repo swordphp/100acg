@@ -63,6 +63,12 @@ async function load() {
   }
 }
 
+function toggleTag(id) {
+  const i = f.tagIds.indexOf(id)
+  if (i >= 0) f.tagIds.splice(i, 1)
+  else f.tagIds.push(id)
+}
+
 function switchMode(target) {
   if (target === mode.value) return
   if (target === 'rich') {
@@ -235,9 +241,19 @@ onMounted(load)
 
     <div class="field">
       <label>{{ $t('memberEdit.tags') }}</label>
-      <select v-model="f.tagIds" class="input" multiple style="min-height:90px">
-        <option v-for="tag in tagsList" :key="tag.id" :value="tag.id">{{ tag.tagName }}</option>
-      </select>
+      <div v-if="tagsList.length" class="tag-pills">
+        <button
+          v-for="tag in tagsList"
+          :key="tag.id"
+          type="button"
+          class="tag-pill"
+          :class="{ on: f.tagIds.includes(tag.id) }"
+          @click="toggleTag(tag.id)"
+        >
+          {{ tag.tagName }}
+        </button>
+      </div>
+      <span v-else class="muted" style="font-size:13px">{{ $t('memberEdit.noTags') }}</span>
     </div>
 
     <p v-if="err" class="muted" style="color:#ff5c7a">{{ err }}</p>
@@ -263,4 +279,12 @@ onMounted(load)
   position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; line-height: 18px;
   border: none; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; cursor: pointer; font-size: 14px;
 }
+.tag-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag-pill {
+  padding: 5px 14px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--card); color: var(--fg-soft); font-size: 13px; line-height: 1.5;
+  cursor: pointer; transition: border-color .15s ease, color .15s ease, background .15s ease;
+}
+.tag-pill:hover { border-color: var(--accent); color: var(--accent); }
+.tag-pill.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 </style>
