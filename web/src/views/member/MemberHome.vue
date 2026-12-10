@@ -15,6 +15,11 @@ const uploadingAvatar = ref(false)
 const savingProfile = ref(false)
 const msg = ref('')
 const pw = reactive({ oldPassword: '', newPassword: '' })
+const invites = ref([])
+const inviteLimit = ref(5)
+const inviteRemaining = ref(5)
+const generatingInvite = ref(false)
+const inviteMsg = ref('')
 
 function syncProfile() {
   profile.nickname = (auth.user && auth.user.nickName) || ''
@@ -37,6 +42,7 @@ onMounted(async () => {
   if (!auth.checked) await auth.fetchMe()
   syncProfile()
   loadArticles()
+  loadInvites()
 })
 
 async function onAvatar(ev) {
@@ -92,6 +98,43 @@ async function removeArticle(a) {
     alert(e.message || t('memberArea.delFailed'))
   }
 }
+
+async function loadInvites() {
+  try {
+    const data = await api.memberInvites()
+    invites.value = (data && data.codes) || []
+    inviteLimit.value = (data && data.limit) || 5
+    inviteRemaining.value = (data && data.remaining) || 0
+  } catch (e) {
+    inviteMsg.value = e.message || t('memberArea.inviteLoadFailed')
+  }
+}
+
+async function generateInvite() {
+  inviteMsg.value = ''
+  generatingInvite.value = true
+  try {
+    const data = await api.memberInviteGenerate()
+    if (data && data.code) invites.value = [data.code, ...invites.value]
+    if (data) {
+      inviteLimit.value = data.limit || inviteLimit.value
+      inviteRemaining.value = data.remaining
+    }
+  } catch (e) {
+    inviteMsg.value = e.message || t('memberArea.inviteFailed')
+  } finally {
+    generatingInvite.value = false
+  }
+}
+
+async function copyInvite(code) {
+  try {
+    await navigator.clipboard.writeText(code)
+    inviteMsg.value = t('memberArea.copied')
+  } catch (e) {
+    inviteMsg.value = t('memberArea.copyFailed')
+  }
+}
 </script>
 
 <template>
@@ -139,6 +182,26 @@ async function removeArticle(a) {
     <div class="field"><label>{{ $t('memberArea.oldPassword') }}</label><input v-model="pw.oldPassword" class="input" type="password" /></div>
     <div class="field"><label>{{ $t('memberArea.newPassword') }}</label><input v-model="pw.newPassword" class="input" type="password" /></div>
     <button class="btn" @click="changePassword">{{ $t('memberArea.changePassword') }}</button>
+  </div>
+
+  <div class="panel">
+    <div class="section-head" style="margin-bottom:12px">
+      <h2 style="margin:0">{{ $t('memberArea.inviteTitle') }}</h2>
+      <button class="btn small primary" :disabled="generatingInvite || inviteRemaining <= 0" @click="generateInvite">
+        {{ generatingInvite ? $t('memberArea.generating') : $t('memberArea.generate') }}
+      </button>
+    </div>
+    <p class="muted" style="margin:0 0 4px">{{ $t('memberArea.inviteRemaining', { n: inviteRemaining, limit: inviteLimit }) }}</p>
+    <p class="muted" style="font-size:13px;margin:0 0 12px">{{ $t('memberArea.inviteHint') }}</p>
+    <p v-if="inviteMsg" class="muted" style="font-size:13px">{{ inviteMsg }}</p>
+    <div v-for="c in invites" :key="c.id" class="list-row">
+      <div class="grow">
+        <code style="font-size:16px;letter-spacing:.14em">{{ c.code }}</code>
+        <span class="badge" :class="{ draft: c.used }" style="margin-left:8px">{{ c.used ? $t('memberArea.used') : $t('memberArea.unused') }}</span>
+      </div>
+      <button v-if="!c.used" class="btn small" @click="copyInvite(c.code)">{{ $t('memberArea.copy') }}</button>
+    </div>
+    <p v-if="!invites.length" class="muted" style="font-size:13px;margin:8px 0 0">{{ $t('memberArea.noInvites') }}</p>
   </div>
 
   <div class="panel">
