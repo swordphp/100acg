@@ -84,3 +84,27 @@ func (PublicApi) AlbumInfo(c *gin.Context) {
     articles, _ := new(Article).GetPublishedArticlesByIds(articleIds)
     respOK(c, gin.H{"album": album, "articles": scrubArticleAuthors(articles)})
 }
+
+/**
+ * Activities 返回全部活动(读者端按活动时间拆分为预告/回顾)。
+ */
+func (PublicApi) Activities(c *gin.Context) {
+    rows, err := new(Activity).GetActivities()
+    if err != nil {
+        respFail(c, errCodeServer, "get activities error")
+        return
+    }
+    respOK(c, rows)
+}
+
+/**
+ * Members 返回成员墙数据(昵称/头像/一句话标签),不含邮箱等隐私字段。
+ */
+func (PublicApi) Members(c *gin.Context) {
+    rows, err := new(User).GetMemberCards()
+    if err != nil {
+        respFail(c, errCodeServer, "get members error")
+        return
+    }
+    respOK(c, rows)
+}

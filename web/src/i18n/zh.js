@@ -87,6 +87,7 @@ export default {
       articles: '文章',
       tags: '标签',
       albums: '专辑',
+      activities: '活动',
       settings: '设置',
       users: '用户',
     },

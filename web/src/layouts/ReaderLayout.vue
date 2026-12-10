@@ -34,7 +34,9 @@ async function onLogout() {
         <router-link class="brand" to="/">{{ site.sitename }}</router-link>
         <nav class="site-nav">
           <router-link to="/">首页</router-link>
+          <router-link to="/activities">活动</router-link>
           <router-link to="/albums">相册</router-link>
+          <router-link to="/members">成员墙</router-link>
           <router-link to="/about">关于</router-link>
           <a v-if="githubUrl" :href="githubUrl" target="_blank" rel="noopener">GitHub</a>
         </nav>

@@ -27,3 +27,7 @@ assets/uploads/
 
 # Dependency directories (remove the comment below to include it)
 # vendor/
+
+# 本地预览截图与临时配置
+/shots/
+/.claude/launch.json

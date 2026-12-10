@@ -8,7 +8,7 @@ import { fmtDate } from '@/utils/format'
 const auth = useAuthStore()
 const articles = ref([])
 const loading = ref(false)
-const profile = reactive({ nickname: '', headImageUri: '' })
+const profile = reactive({ nickname: '', headImageUri: '', tagline: '' })
 const uploadingAvatar = ref(false)
 const savingProfile = ref(false)
 const msg = ref('')
@@ -17,6 +17,7 @@ const pw = reactive({ oldPassword: '', newPassword: '' })
 function syncProfile() {
   profile.nickname = (auth.user && auth.user.nickName) || ''
   profile.headImageUri = (auth.user && auth.user.headImageUri) || ''
+  profile.tagline = (auth.user && auth.user.tagline) || ''
 }
 
 async function loadArticles() {
@@ -100,6 +101,7 @@ async function removeArticle(a) {
     <div>
       <div class="member-name">{{ profile.nickname || '成员' }}</div>
       <div class="member-sub">{{ auth.user && auth.user.accountEmail }}</div>
+      <div v-if="profile.tagline" class="member-sub">「{{ profile.tagline }}」</div>
     </div>
   </div>
 
@@ -118,6 +120,10 @@ async function removeArticle(a) {
     <div class="field">
       <label>昵称</label>
       <input v-model="profile.nickname" class="input" />
+    </div>
+    <div class="field">
+      <label>一句话标签(会显示在成员墙,最多 60 字)</label>
+      <input v-model="profile.tagline" class="input" maxlength="60" placeholder="例如:本命是鹿乃子,永远在补番" />
     </div>
     <div class="field">
       <label>邮箱(不可修改)</label>

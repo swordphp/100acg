@@ -1,0 +1,179 @@
+<script setup>
+import { ref, reactive, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import api from '@/api'
+import { uploadImage } from '@/utils/qiniu'
+import { fmtDate } from '@/utils/format'
+
+const rows = ref([])
+const loading = ref(false)
+const dialog = ref(false)
+const saving = ref(false)
+const uploading = ref(false)
+const form = reactive({
+  id: 0, title: '', cover: '', summary: '', content: '', location: '', startTime: '',
+})
+
+async function load() {
+  loading.value = true
+  try {
+    rows.value = (await api.adminActivities()) || []
+  } catch (e) {
+    ElMessage.error(e.message || '加载失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+function toInputTime(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return String(iso).slice(0, 19)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+}
+
+function openCreate() {
+  Object.assign(form, { id: 0, title: '', cover: '', summary: '', content: '', location: '', startTime: '' })
+  dialog.value = true
+}
+
+function openEdit(row) {
+  Object.assign(form, {
+    id: row.id,
+    title: row.title,
+    cover: row.cover,
+    summary: row.summary,
+    content: row.content,
+    location: row.location,
+    startTime: toInputTime(row.startTime),
+  })
+  dialog.value = true
+}
+
+async function onCover(ev) {
+  const file = ev.target.files && ev.target.files[0]
+  if (!file) return
+  uploading.value = true
+  try {
+    form.cover = await uploadImage(file)
+    ElMessage.success('封面已上传')
+  } catch (e) {
+    ElMessage.error(e.message || '上传失败')
+  } finally {
+    uploading.value = false
+    ev.target.value = ''
+  }
+}
+
+async function submit() {
+  if (!form.title.trim()) { ElMessage.warning('请填写活动标题'); return }
+  if (!form.startTime) { ElMessage.warning('请选择活动时间'); return }
+  saving.value = true
+  try {
+    await api.adminActivitySave(form)
+    ElMessage.success('已保存')
+    dialog.value = false
+    load()
+  } catch (e) {
+    ElMessage.error(e.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function remove(row) {
+  try {
+    await ElMessageBox.confirm(`删除活动「${row.title}」?`, '提示', { type: 'warning' })
+  } catch (e) {
+    return
+  }
+  try {
+    await api.adminActivityRemove(row.id)
+    ElMessage.success('已删除')
+    load()
+  } catch (e) {
+    ElMessage.error(e.message || '删除失败')
+  }
+}
+
+function isUpcoming(t) {
+  return new Date(t).getTime() > Date.now()
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div class="bar">
+    <h2 class="page-title">活动时间轴</h2>
+    <el-button type="primary" @click="openCreate">新建活动</el-button>
+  </div>
+
+  <el-table :data="rows" v-loading="loading" border stripe>
+    <el-table-column prop="id" label="ID" width="70" />
+    <el-table-column prop="title" label="标题" min-width="180" />
+    <el-table-column label="活动时间" width="180">
+      <template #default="{ row }">{{ fmtDate(row.startTime, true) }}</template>
+    </el-table-column>
+    <el-table-column label="状态" width="100">
+      <template #default="{ row }">
+        <el-tag :type="isUpcoming(row.startTime) ? 'success' : 'info'" size="small">
+          {{ isUpcoming(row.startTime) ? '预告' : '回顾' }}
+        </el-tag>
+      </template>
+    </el-table-column>
+    <el-table-column prop="location" label="地点" min-width="140" />
+    <el-table-column label="操作" width="130">
+      <template #default="{ row }">
+        <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+        <el-button link type="danger" @click="remove(row)">删除</el-button>
+      </template>
+    </el-table-column>
+  </el-table>
+
+  <el-dialog v-model="dialog" :title="form.id ? '编辑活动' : '新建活动'" width="680px">
+    <el-form label-width="90px">
+      <el-form-item label="标题">
+        <el-input v-model="form.title" placeholder="例如:十月番观影会" />
+      </el-form-item>
+      <el-form-item label="活动时间">
+        <el-date-picker
+          v-model="form.startTime"
+          type="datetime"
+          value-format="YYYY-MM-DDTHH:mm:ss"
+          placeholder="选择日期时间"
+          style="width:100%"
+        />
+      </el-form-item>
+      <el-form-item label="地点">
+        <el-input v-model="form.location" placeholder="例如:活动室 A" />
+      </el-form-item>
+      <el-form-item label="一句话简介">
+        <el-input v-model="form.summary" maxlength="120" show-word-limit placeholder="显示在时间轴卡片上的一句话" />
+      </el-form-item>
+      <el-form-item label="封面">
+        <div style="display:flex;align-items:center;gap:12px;width:100%">
+          <el-input v-model="form.cover" placeholder="图片 URL(可上传)" />
+          <label class="el-button el-button--default" style="cursor:pointer;margin:0">
+            {{ uploading ? '上传中…' : '上传' }}
+            <input type="file" accept="image/*" hidden @change="onCover" />
+          </label>
+        </div>
+        <img v-if="form.cover" :src="form.cover" alt="" style="margin-top:10px;max-width:220px;border-radius:6px" />
+      </el-form-item>
+      <el-form-item label="正文">
+        <el-input v-model="form.content" type="textarea" :rows="6" placeholder="支持 Markdown,可写活动回顾、参与方式等" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="dialog = false">取消</el-button>
+      <el-button type="primary" :loading="saving" @click="submit">保存</el-button>
+    </template>
+  </el-dialog>
+</template>
+
+<style scoped>
+.bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.page-title { margin: 0; font-size: 20px; }
+</style>

@@ -237,6 +237,7 @@ func autoMigrate(db *gorm.DB) {
         &Tags{},
         &Setting{},
         &Comment{},
+        &Activity{},
         &RelationArticleAlbums{},
         &RelationArticleTags{},
     )

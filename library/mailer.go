@@ -129,7 +129,7 @@ func sendMail(cfg smtpConfig, to, subject, body string) error {
     return smtp.SendMail(addr, auth, cfg.from, []string{to}, msg)
 }
 
-// SendVerificationCode 发送注册验证码邮件
+// SendVerificationCode 发送注册验证口令邮件(口令为两个动漫角色名)
 func SendVerificationCode(conf map[string]string, to, code string) error {
     if !SMTPConfigured(conf) {
         return errors.New("邮件服务未配置")
@@ -138,8 +138,10 @@ func SendVerificationCode(conf map[string]string, to, code string) error {
     if siteName == "" {
         siteName = "100ACG"
     }
-    subject := siteName + " 注册验证码"
+    subject := siteName + " 注册验证角色"
     body := "您好!\r\n\r\n您正在注册 " + siteName +
-        ",验证码为:" + code + "\r\n\r\n验证码 10 分钟内有效,请勿泄露给他人。\r\n\r\n如果不是您本人操作,请忽略本邮件。\r\n"
+        ",本次验证角色为:" + code + "\r\n\r\n" +
+        "请在注册页填写这两个角色名(如:古河渚 康娜),10 分钟内有效,请勿泄露给他人。\r\n\r\n" +
+        "如果不是您本人操作,请忽略本邮件。\r\n"
     return sendMail(smtpFromConf(conf), to, subject, body)
 }
