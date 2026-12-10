@@ -79,6 +79,7 @@ func ApiRouter(router *gin.Engine) {
 			member.POST("/article/save", controller.CMember.SaveArticle)
 			member.POST("/article/remove", controller.CMember.RemoveArticle)
 			member.GET("/tags", controller.CMember.Tags)
+			member.GET("/avatar-presets", controller.CMember.AvatarPresets)
 			member.GET("/galleries", controller.CMember.MyGalleries)
 			member.GET("/gallery/:id", controller.CMember.MyGalleryEdit)
 			member.POST("/gallery/save", controller.CMember.SaveGallery)

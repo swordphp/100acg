@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
@@ -11,7 +11,6 @@ const auth = useAuthStore()
 const articles = ref([])
 const loading = ref(false)
 const profile = reactive({ nickname: '', headImageUri: '', tagline: '' })
-const uploadingAvatar = ref(false)
 const savingProfile = ref(false)
 const msg = ref('')
 const pw = reactive({ oldPassword: '', newPassword: '' })
@@ -20,6 +19,15 @@ const inviteLimit = ref(5)
 const inviteRemaining = ref(5)
 const generatingInvite = ref(false)
 const inviteMsg = ref('')
+const avatarPresets = ref([])
+const presetOpen = ref(false)
+const CROP_VIEW = 280
+const crop = reactive({
+  open: false, src: '', el: null, w: 0, h: 0,
+  zoom: 1, x: 0, y: 0,
+  dragging: false, startX: 0, startY: 0, ox: 0, oy: 0,
+  uploading: false,
+})
 
 function goSection(id) {
   const el = document.getElementById(id)
@@ -54,20 +62,121 @@ onMounted(async () => {
   syncProfile()
   loadArticles()
   loadInvites()
+  loadAvatarPresets()
 })
 
-async function onAvatar(ev) {
-  const file = ev.target.files && ev.target.files[0]
-  if (!file) return
-  uploadingAvatar.value = true
+async function loadAvatarPresets() {
   try {
-    profile.headImageUri = await uploadImage(file)
+    const data = await api.memberAvatarPresets()
+    avatarPresets.value = (data && data.urls) || []
+  } catch (e) {
+    avatarPresets.value = []
+  }
+}
+
+function pickPreset(url) {
+  profile.headImageUri = url
+  presetOpen.value = false
+}
+
+const cropBaseScale = computed(() =>
+  crop.w && crop.h ? CROP_VIEW / Math.min(crop.w, crop.h) : 1
+)
+
+const cropStyle = computed(() => ({
+  width: Math.round(crop.w * cropBaseScale.value) + 'px',
+  height: Math.round(crop.h * cropBaseScale.value) + 'px',
+  transform: `translate(calc(-50% + ${crop.x}px), calc(-50% + ${crop.y}px)) scale(${crop.zoom})`,
+}))
+
+function clampCrop() {
+  const s = cropBaseScale.value * crop.zoom
+  const maxX = Math.max(0, (crop.w * s - CROP_VIEW) / 2)
+  const maxY = Math.max(0, (crop.h * s - CROP_VIEW) / 2)
+  crop.x = Math.min(maxX, Math.max(-maxX, crop.x))
+  crop.y = Math.min(maxY, Math.max(-maxY, crop.y))
+}
+
+function openCrop(file) {
+  const url = URL.createObjectURL(file)
+  const img = new Image()
+  img.onload = () => {
+    crop.src = url
+    crop.el = img
+    crop.w = img.naturalWidth || img.width
+    crop.h = img.naturalHeight || img.height
+    crop.zoom = 1
+    crop.x = 0
+    crop.y = 0
+    crop.open = true
+  }
+  img.onerror = () => {
+    URL.revokeObjectURL(url)
+    alert(t('memberArea.uploadFailed'))
+  }
+  img.src = url
+}
+
+function closeCrop() {
+  if (crop.src) URL.revokeObjectURL(crop.src)
+  crop.open = false
+  crop.src = ''
+  crop.el = null
+  crop.dragging = false
+}
+
+function cropDown(e) {
+  if (!crop.open) return
+  crop.dragging = true
+  crop.startX = e.clientX
+  crop.startY = e.clientY
+  crop.ox = crop.x
+  crop.oy = crop.y
+  if (e.currentTarget && e.currentTarget.setPointerCapture) {
+    try { e.currentTarget.setPointerCapture(e.pointerId) } catch (err) {}
+  }
+}
+
+function cropMove(e) {
+  if (!crop.dragging) return
+  crop.x = crop.ox + (e.clientX - crop.startX)
+  crop.y = crop.oy + (e.clientY - crop.startY)
+  clampCrop()
+}
+
+function cropUp() {
+  crop.dragging = false
+}
+
+async function confirmCrop() {
+  if (!crop.el || crop.uploading) return
+  crop.uploading = true
+  try {
+    const s = cropBaseScale.value * crop.zoom
+    const srcSize = CROP_VIEW / s
+    const cx = crop.w / 2 - crop.x / s
+    const cy = crop.h / 2 - crop.y / s
+    const sx = Math.max(0, Math.min(crop.w - srcSize, cx - srcSize / 2))
+    const sy = Math.max(0, Math.min(crop.h - srcSize, cy - srcSize / 2))
+    const canvas = document.createElement('canvas')
+    canvas.width = 320
+    canvas.height = 320
+    canvas.getContext('2d').drawImage(crop.el, sx, sy, srcSize, srcSize, 0, 0, 320, 320)
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9))
+    if (!blob) throw new Error(t('memberArea.uploadFailed'))
+    profile.headImageUri = await uploadImage(new File([blob], 'avatar.jpg', { type: 'image/jpeg' }))
+    closeCrop()
   } catch (e) {
     alert(e.message || t('memberArea.uploadFailed'))
   } finally {
-    uploadingAvatar.value = false
-    ev.target.value = ''
+    crop.uploading = false
   }
+}
+
+async function onAvatar(ev) {
+  const file = ev.target.files && ev.target.files[0]
+  ev.target.value = ''
+  if (file) openCrop(file)
 }
 
 async function saveProfile() {
@@ -174,12 +283,21 @@ async function copyInvite(code) {
         <h2>{{ $t('memberArea.home') }}</h2>
     <div class="field">
       <label>{{ $t('memberArea.avatar') }}</label>
-      <div style="display:flex;align-items:center;gap:12px">
-        <label class="btn small" style="cursor:pointer">
-          {{ uploadingAvatar ? $t('memberArea.uploading') : $t('memberArea.uploadAvatar') }}
-          <input type="file" accept="image/*" hidden @change="onAvatar" />
-        </label>
-        <span class="muted" v-if="profile.headImageUri">{{ $t('memberArea.set') }}</span>
+      <div class="avatar-row">
+        <div class="avatar-preview">
+          <img v-if="profile.headImageUri" :src="profile.headImageUri" alt="" />
+          <span v-else>{{ (profile.nickname || '?').slice(0, 1) }}</span>
+        </div>
+        <div class="avatar-actions">
+          <label class="btn small" style="cursor:pointer">
+            {{ $t('memberArea.uploadAvatar') }}
+            <input type="file" accept="image/*" hidden @change="onAvatar" />
+          </label>
+          <button type="button" class="btn small" :disabled="!avatarPresets.length" @click="presetOpen = true">
+            {{ $t('memberArea.choosePreset') }}
+          </button>
+          <span class="muted" v-if="profile.headImageUri">{{ $t('memberArea.set') }}</span>
+        </div>
       </div>
     </div>
     <div class="field">
@@ -249,6 +367,54 @@ async function copyInvite(code) {
   </div>
     </div>
   </div>
+
+  <div v-if="presetOpen" class="modal-mask" @click.self="presetOpen = false">
+    <div class="modal-card preset-card">
+      <div class="modal-head">
+        <h3>{{ $t('memberArea.choosePreset') }}</h3>
+        <button type="button" class="modal-x" @click="presetOpen = false">×</button>
+      </div>
+      <p class="muted" style="margin:0 0 10px;font-size:13px">{{ $t('memberArea.choosePresetHint') }}</p>
+      <div class="preset-grid">
+        <button
+          v-for="u in avatarPresets"
+          :key="u"
+          type="button"
+          class="preset-item"
+          :class="{ on: profile.headImageUri === u }"
+          @click="pickPreset(u)"
+        >
+          <img :src="u" alt="" loading="lazy" />
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div v-if="crop.open" class="modal-mask">
+    <div class="modal-card crop-card">
+      <div class="modal-head">
+        <h3>{{ $t('memberArea.cropTitle') }}</h3>
+        <button type="button" class="modal-x" @click="closeCrop()">×</button>
+      </div>
+      <div
+        class="crop-view"
+        @pointerdown="cropDown"
+        @pointermove="cropMove"
+        @pointerup="cropUp"
+        @pointercancel="cropUp"
+      >
+        <img v-if="crop.src" :src="crop.src" :style="cropStyle" alt="" draggable="false" />
+        <span class="crop-ring" aria-hidden="true"></span>
+      </div>
+      <input class="crop-zoom" type="range" min="1" max="3" step="0.01" v-model.number="crop.zoom" @input="clampCrop" />
+      <div class="modal-foot">
+        <button class="btn" @click="closeCrop()">{{ $t('common.cancel') }}</button>
+        <button class="btn primary" :disabled="crop.uploading" @click="confirmCrop">
+          {{ crop.uploading ? $t('memberArea.uploading') : $t('memberArea.cropConfirm') }}
+        </button>
+      </div>
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -295,4 +461,61 @@ async function copyInvite(code) {
   .profile-anchor a { white-space: nowrap; padding: 6px 10px; font-size: 13px; }
   .profile-content .panel { scroll-margin-top: 140px; }
 }
+.avatar-row { display: flex; align-items: center; gap: 16px; }
+.avatar-preview {
+  width: 72px; height: 72px; border-radius: 50%; overflow: hidden; flex: 0 0 auto;
+  border: 1px solid var(--border); background: #2a2d36;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; color: var(--muted);
+}
+.avatar-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.modal-mask {
+  position: fixed; inset: 0; z-index: 1000; padding: 20px;
+  background: rgba(5, 7, 12, 0.72);
+  display: flex; align-items: center; justify-content: center;
+}
+.modal-card {
+  width: min(560px, 100%); max-height: min(86vh, 720px);
+  display: flex; flex-direction: column;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow-hover);
+  padding: 18px 20px;
+}
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.modal-head h3 { margin: 0; font-size: 17px; }
+.modal-x {
+  border: none; background: transparent; color: var(--muted);
+  font-size: 22px; line-height: 1; cursor: pointer; padding: 0 4px;
+}
+.modal-x:hover { color: var(--fg); }
+.preset-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 10px; overflow-y: auto; padding: 4px 2px 2px;
+}
+.preset-item {
+  padding: 0; border-radius: 50%; overflow: hidden; aspect-ratio: 1 / 1;
+  border: 2px solid transparent; background: #222; cursor: pointer;
+}
+.preset-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.preset-item:hover { border-color: var(--accent-2); }
+.preset-item.on { border-color: var(--accent); }
+.crop-card { width: min(360px, 100%); }
+.crop-view {
+  position: relative; width: 280px; height: 280px; margin: 6px auto 14px;
+  border-radius: 50%; overflow: hidden; background: #0b0d12;
+  cursor: grab; touch-action: none;
+}
+.crop-view:active { cursor: grabbing; }
+.crop-view img {
+  position: absolute; left: 50%; top: 50%;
+  max-width: none; user-select: none; -webkit-user-drag: none;
+  transform-origin: center;
+}
+.crop-ring {
+  position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+}
+.crop-zoom { width: 100%; margin: 0 0 14px; accent-color: var(--accent); }
+.modal-foot { display: flex; justify-content: flex-end; gap: 10px; }
 </style>

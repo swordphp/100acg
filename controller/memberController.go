@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	lib "happyblog/library"
 	. "happyblog/models"
 )
 
@@ -85,6 +86,18 @@ func (ctrl MemberController) RemoveArticle(c *gin.Context) {
 func (ctrl MemberController) Tags(c *gin.Context) {
 	tags, _ := new(Tags).GetAllTags()
 	respOK(c, tags)
+}
+
+// AvatarPresets 预置动漫头像列表,图片存放在七牛 avatars/anime/ 前缀下。
+func (ctrl MemberController) AvatarPresets(c *gin.Context) {
+	domain := lib.QiNiuUploader.Domain()
+	urls := make([]string, 0, len(lib.AnimeAvatarFiles))
+	if domain != "" {
+		for _, f := range lib.AnimeAvatarFiles {
+			urls = append(urls, domain+"avatars/anime/"+f)
+		}
+	}
+	respOK(c, gin.H{"urls": urls})
 }
 
 // Invites 当前成员自己生成的邀请码与今日剩余额度
