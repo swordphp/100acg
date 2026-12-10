@@ -93,6 +93,17 @@ func (Gallery) GetAllGalleries() (rows []Gallery, err error) {
 	return
 }
 
+// GetGalleriesByAuthor 返回某成员自己的全部相册(含关联文章的相册),供成员中心管理。
+func (Gallery) GetGalleriesByAuthor(authorId int) (rows []Gallery, err error) {
+	err = ConnInstance.Preload("Images", preloadImages).
+		Where("authorId = ?", authorId).
+		Order("updateTime DESC, id DESC").Find(&rows).Error
+	if err != nil {
+		Logf("get galleries by author err", "%v", err)
+	}
+	return
+}
+
 // GetGalleryByArticleId 返回某篇文章关联的图集(供文章编辑回显,不做过可见性过滤)。
 func (Gallery) GetGalleryByArticleId(articleId int) (row Gallery, err error) {
 	err = ConnInstance.Preload("Images", preloadImages).

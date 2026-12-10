@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"sort"
 	"strconv"
 	"time"
 
@@ -10,6 +11,68 @@ import (
 
 // PublicApi 提供面向读者(无需登录)的只读接口,仅暴露已发布/公开内容
 type PublicApi struct{}
+
+// feedItem 首页混合流条目:文章或相册,前端按 type 渲染不同卡片。
+type feedItem struct {
+	Type       string    `json:"type"`
+	Id         int       `json:"id"`
+	UpdateTime time.Time `json:"updateTime"`
+	Article    *Article  `json:"article,omitempty"`
+	Gallery    *Gallery  `json:"gallery,omitempty"`
+}
+
+/**
+ * Feed 返回首页混合流:可见文章与可见相册按更新时间倒序混排,分页大小 10。
+ */
+func (PublicApi) Feed(c *gin.Context) {
+	page, _ := strconv.Atoi(c.Param("page"))
+	if page < 1 {
+		page = 1
+	}
+	if page > 50 {
+		page = 50
+	}
+	const perPage = 10
+	limit := page*perPage + 1
+
+	viewer := currentArticleViewer(c)
+	articles, _ := new(Article).GetPublishedArticlesForFeed(viewer, limit)
+	galleries, _ := new(Gallery).GetGalleriesForViewer(viewer, limit)
+
+	items := make([]feedItem, 0, len(articles)+len(galleries))
+	for i := range articles {
+		a := scrubArticleAuthor(articles[i])
+		items = append(items, feedItem{Type: "article", Id: a.Id, UpdateTime: a.UpdateTime, Article: &a})
+	}
+	for i := range galleries {
+		g := galleries[i]
+		items = append(items, feedItem{Type: "gallery", Id: g.Id, UpdateTime: g.UpdateTime, Gallery: &g})
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		if !items[i].UpdateTime.Equal(items[j].UpdateTime) {
+			return items[i].UpdateTime.After(items[j].UpdateTime)
+		}
+		if items[i].Type != items[j].Type {
+			return items[i].Type < items[j].Type
+		}
+		return items[i].Id > items[j].Id
+	})
+
+	start := (page - 1) * perPage
+	if start > len(items) {
+		start = len(items)
+	}
+	end := start + perPage
+	if end > len(items) {
+		end = len(items)
+	}
+	respOK(c, gin.H{
+		"items":   items[start:end],
+		"page":    page,
+		"perPage": perPage,
+		"hasMore": len(items) > end,
+	})
+}
 
 /**
  * SiteInfo 返回站点基本信息,供读者端 SPA 渲染页头与标题。

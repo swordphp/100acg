@@ -11,19 +11,21 @@ const route = useRoute()
 const router = useRouter()
 const site = useSiteStore()
 
-const articles = ref([])
-const galleries = ref([])
+const items = ref([])
 const page = ref(1)
+const hasMore = ref(false)
 const loading = ref(false)
-const pageSize = 10
 
 async function load(p) {
   loading.value = true
   try {
     page.value = p
-    articles.value = (await api.pubArticleList(p)) || []
+    const data = await api.pubFeed(p)
+    items.value = (data && data.items) || []
+    hasMore.value = !!(data && data.hasMore)
   } catch (e) {
-    articles.value = []
+    items.value = []
+    hasMore.value = false
   } finally {
     loading.value = false
   }
@@ -34,19 +36,10 @@ function goPage(p) {
   router.push({ name: 'home', query: { page: p } })
 }
 
-async function loadGalleries() {
-  try {
-    galleries.value = (await api.pubGalleries(4)) || []
-  } catch (e) {
-    galleries.value = []
-  }
-}
-
 watch(() => route.query.page, (q) => load(Number(q) || 1))
 onMounted(() => {
   site.load()
   load(Number(route.query.page) || 1)
-  loadGalleries()
 })
 </script>
 
@@ -68,44 +61,35 @@ onMounted(() => {
   <section class="section">
     <div class="section-head">
       <h2>{{ $t('reader.home.latest') }}</h2>
-      <span class="more">{{ $t('reader.home.total', { n: articles.length }) }}</span>
-    </div>
-
-    <div v-if="loading" class="empty">{{ $t('common.loading') }}</div>
-    <template v-else>
-      <div class="post-grid">
-        <router-link v-for="a in articles" :key="a.id" class="post-card" :to="`/article/${a.id}`">
-          <h2>{{ a.title }}</h2>
-          <div class="post-meta">{{ a.authorInfo && a.authorInfo.nickName }} · {{ fmtDate(a.updateTime) }}</div>
-          <div v-if="a.brief" class="post-brief">{{ a.brief }}</div>
-        </router-link>
-      </div>
-      <p v-if="!articles.length" class="empty">{{ $t('reader.noArticles') }}</p>
-
-      <nav v-if="page > 1 || articles.length === pageSize" class="pager">
-        <button class="btn" :disabled="page <= 1" @click="goPage(page - 1)">{{ $t('reader.prevPage') }}</button>
-        <span class="muted">{{ $t('reader.pageN', { page }) }}</span>
-        <button class="btn" :disabled="articles.length < pageSize" @click="goPage(page + 1)">{{ $t('reader.nextPage') }}</button>
-      </nav>
-    </template>
-  </section>
-
-  <section v-if="galleries.length" class="section">
-    <div class="section-head">
-      <h2>{{ $t('reader.galleries.latest') }}</h2>
       <router-link class="more" to="/galleries">{{ $t('reader.galleries.all') }}</router-link>
     </div>
-    <div class="home-gallery-grid">
-      <GalleryFanCard v-for="g in galleries" :key="g.id" :gallery="g" />
-    </div>
+
+    <div v-if="loading && !items.length" class="empty">{{ $t('common.loading') }}</div>
+    <template v-else>
+      <div class="post-grid feed-grid">
+        <template v-for="it in items" :key="it.type + '-' + it.id">
+          <router-link v-if="it.type === 'article'" class="post-card" :to="`/article/${it.id}`">
+            <h2>{{ it.article.title }}</h2>
+            <div class="post-meta">
+              {{ it.article.authorInfo && it.article.authorInfo.nickName }} · {{ fmtDate(it.updateTime) }}
+            </div>
+            <div v-if="it.article.brief" class="post-brief">{{ it.article.brief }}</div>
+          </router-link>
+          <GalleryFanCard v-else :gallery="it.gallery" />
+        </template>
+      </div>
+      <p v-if="!items.length" class="empty">{{ $t('reader.noArticles') }}</p>
+
+      <nav v-if="page > 1 || hasMore" class="pager">
+        <button class="btn" :disabled="page <= 1" @click="goPage(page - 1)">{{ $t('reader.prevPage') }}</button>
+        <span class="muted">{{ $t('reader.pageN', { page }) }}</span>
+        <button class="btn" :disabled="!hasMore" @click="goPage(page + 1)">{{ $t('reader.nextPage') }}</button>
+      </nav>
+    </template>
   </section>
 </template>
 
 <style scoped>
-.home-gallery-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-  gap: 24px;
-  justify-items: center;
-}
+.feed-grid { align-items: start; }
+.feed-grid .post-card { align-self: start; }
 </style>

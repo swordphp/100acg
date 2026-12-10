@@ -46,6 +46,7 @@ const routes = [
     children: [
       { path: '', name: 'member-home', component: () => import('@/views/member/MemberHome.vue') },
       { path: 'new', name: 'member-new', component: () => import('@/views/member/ArticleEdit.vue') },
+      { path: 'galleries', name: 'member-galleries', component: () => import('@/views/member/Galleries.vue') },
       { path: 'edit/:id', name: 'member-edit', component: () => import('@/views/member/ArticleEdit.vue'), props: true },
     ],
   },
