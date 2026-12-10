@@ -57,7 +57,7 @@ onMounted(() => {
       <p class="hero-sub">{{ site.sitedesc || $t('reader.home.sub') }}</p>
       <div class="hero-cta">
         <router-link to="/register" class="btn primary">{{ $t('reader.home.join') }}</router-link>
-        <router-link to="/albums" class="btn">{{ $t('reader.home.albums') }}</router-link>
+        <router-link to="/galleries" class="btn">{{ $t('reader.home.albums') }}</router-link>
         <router-link to="/about" class="btn ghost">{{ $t('reader.home.about') }}</router-link>
       </div>
     </div>
