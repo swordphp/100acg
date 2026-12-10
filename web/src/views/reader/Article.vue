@@ -5,6 +5,7 @@ import { marked } from 'marked'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { fmtDate } from '@/utils/format'
+import GalleryFanCard from '@/components/GalleryFanCard.vue'
 
 const props = defineProps({ id: { type: [String, Number], required: true } })
 
@@ -13,6 +14,7 @@ const auth = useAuthStore()
 const article = ref(null)
 const tags = ref([])
 const album = ref(null)
+const galleries = ref([])
 const comments = ref([])
 const commentText = ref('')
 const sending = ref(false)
@@ -46,6 +48,7 @@ async function load(id) {
     article.value = data.articleInfo
     tags.value = data.tags || []
     album.value = data.album && data.album.id ? data.album : null
+    galleries.value = data.galleries || []
     if (article.value && article.value.title) document.title = article.value.title
     await loadComments(id)
   } catch (e) {
@@ -109,6 +112,15 @@ onMounted(() => {
       <div class="article-content" v-html="contentHtml"></div>
     </article>
 
+    <section v-if="galleries.length" class="article-galleries">
+      <div class="section-head">
+        <h3>{{ $t('reader.galleries.articleTitle') }}</h3>
+      </div>
+      <div class="article-gallery-list">
+        <GalleryFanCard v-for="g in galleries" :key="g.id" :gallery="g" />
+      </div>
+    </section>
+
     <section class="comments">
       <h3>{{ $t('reader.article.comments') }} {{ comments.length ? `(${comments.length})` : '' }}</h3>
 
@@ -150,4 +162,13 @@ onMounted(() => {
 
 <style scoped>
 .comment-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.article-galleries { margin: 28px 0; }
+.article-galleries h3 { margin: 0; font-size: 20px; }
+.article-gallery-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 24px;
+  justify-items: center;
+  margin-top: 14px;
+}
 </style>

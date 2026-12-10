@@ -137,6 +137,8 @@ func (ctrl AdminApiController) ArticleRemove(c *gin.Context) {
 	}
 	//删除该文章下的评论
 	new(Comment).RemoveByArticle(articleId)
+	//删除该文章关联的图集
+	new(Gallery).DeleteByArticle(articleId)
 	respOK(c, gin.H{"affectRows": rowAffect})
 }
 
@@ -284,6 +286,9 @@ func saveArticleCore(c *gin.Context, actor User, allowOthers bool) (articleId in
 		}
 		new(RelationArticleTags).Relations(tagIds, articleId)
 	}
+
+	//同步文章关联的图集(创建/更新/删除),可见范围跟随文章
+	saveGalleryForArticle(c, articleModel.AuthorId, articleId, articleModel.Title, visibility)
 	return articleId, nil
 }
 

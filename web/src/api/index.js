@@ -41,6 +41,8 @@ export const api = {
   pubTagArticles: (id) => call(http.get(`/api/tag/${id}/articles`)),
   pubAlbums: (page = 1) => call(http.get(`/api/albums/${page}`)),
   pubAlbum: (id) => call(http.get(`/api/album/${id}`)),
+  pubGalleries: (limit = 0) => call(http.get('/api/galleries', { params: { limit } })),
+  pubGallery: (id) => call(http.get(`/api/gallery/${id}`)),
   pubActivities: () => call(http.get('/api/activities')),
   pubActivity: (id) => call(http.get(`/api/activity/${id}`)),
   pubMembers: () => call(http.get('/api/members')),
@@ -86,6 +88,12 @@ export const api = {
   adminArticleEdit: (id) => call(http.get(`/admin/api/article/${id}`)),
   adminArticleSave: (data) => call(http.post('/admin/api/article/save', form(data))),
   adminArticleRemove: (id) => call(http.post('/admin/api/article/remove', form({ id }))),
+
+  // ---- 管理端:图集 ----
+  adminGalleries: () => call(http.get('/admin/api/galleries')),
+  adminGallery: (id) => call(http.get(`/admin/api/gallery/${id}`)),
+  adminGallerySave: (data) => call(http.post('/admin/api/gallery/save', form(data))),
+  adminGalleryRemove: (id) => call(http.post('/admin/api/gallery/remove', form({ id }))),
 
   // ---- 管理端:标签 ----
   adminTags: () => call(http.get('/admin/api/tags')),

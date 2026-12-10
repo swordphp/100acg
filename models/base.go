@@ -266,6 +266,8 @@ func autoMigrate(db *gorm.DB) {
 	err := db.AutoMigrate(
 		&User{},
 		&Article{},
+		&Gallery{},
+		&GalleryImage{},
 		&Album{},
 		&Tags{},
 		&Setting{},

@@ -40,12 +40,14 @@ func (ctrl MemberController) MyArticleEdit(c *gin.Context) {
 	tags, _ := new(Tags).GetAllTags()
 	relationTagsMap := CArticle.mapRelationTags(new(RelationArticleTags).GetArticleTags([]int{id}), tags)
 	_, relationTagsIds := CArticle.getTagStrAndIds(relationTagsMap[id])
+	gallery, _ := new(Gallery).GetGalleryByArticleId(id)
 	respOK(c, gin.H{
 		"articleInfo":     info,
 		"albumsList":      albumsList,
 		"tagsList":        tags,
 		"relationTagsIds": relationTagsIds,
 		"relationAlbumId": relationAlbumId,
+		"gallery":         gallery,
 	})
 }
 
@@ -75,6 +77,7 @@ func (ctrl MemberController) RemoveArticle(c *gin.Context) {
 		new(Album).UpdateAlbumArticleTotal(albumId, -1)
 	}
 	new(Comment).RemoveByArticle(id)
+	new(Gallery).DeleteByArticle(id)
 	respOK(c, gin.H{"ok": true})
 }
 
