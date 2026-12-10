@@ -57,6 +57,7 @@ CREATE TABLE `happyblog_tblArticle` (
   `content` longtext DEFAULT NULL COMMENT 'content',
   `contentType` varchar(16) DEFAULT 'markdown' COMMENT 'markdown | html(rich text)',
   `pubStatus` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'publish status',
+  `visibility` varchar(16) NOT NULL DEFAULT 'member' COMMENT 'visibility: public | member | private',
   `createTime` datetime DEFAULT NULL COMMENT 'create time',
   `updateTime` datetime DEFAULT NULL COMMENT 'update time',
   `authorId` int(10) DEFAULT NULL COMMENT 'author id',

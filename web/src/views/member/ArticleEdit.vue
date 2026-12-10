@@ -28,7 +28,7 @@ const quillToolbar = [
   ['clean'],
 ]
 
-const f = reactive({ id: 0, title: '', uri: '', content: '', describe: '', tagIds: [], allowComment: 1 })
+const f = reactive({ id: 0, title: '', uri: '', content: '', describe: '', tagIds: [], allowComment: 1, visibility: 'member' })
 const preview = computed(() => marked.parse(f.content || ''))
 
 async function load() {
@@ -43,6 +43,7 @@ async function load() {
       f.content = info.content || ''
       f.describe = info.brief || ''
       f.allowComment = info.allowComment === 0 ? 0 : 1
+      f.visibility = ['public', 'member', 'private'].includes(info.visibility) ? info.visibility : 'member'
       mode.value = info.contentType === 'html' ? 'rich' : 'markdown'
       tagsList.value = data.tagsList || []
       f.tagIds = (data.relationTagsIds ? String(data.relationTagsIds).split(',') : [])
@@ -87,6 +88,7 @@ async function save(pub) {
       pubStatus: pub != null ? pub : 1,
       albumId: -1,
       allowComment: f.allowComment,
+      visibility: f.visibility,
     })
     router.push('/member')
   } catch (e) {
@@ -163,6 +165,16 @@ onMounted(load)
     <div class="field">
       <label>{{ $t('memberEdit.brief') }}</label>
       <textarea v-model="f.describe" class="input" style="min-height:70px"></textarea>
+    </div>
+
+    <div class="field">
+      <label>{{ $t('memberEdit.visibility') }}</label>
+      <select v-model="f.visibility" class="input">
+        <option value="member">{{ $t('memberEdit.visibilityMember') }}</option>
+        <option value="public">{{ $t('memberEdit.visibilityPublic') }}</option>
+        <option value="private">{{ $t('memberEdit.visibilityPrivate') }}</option>
+      </select>
+      <span class="muted" style="font-size:13px">{{ $t('memberEdit.visibilityHint') }}</span>
     </div>
 
     <div class="field">

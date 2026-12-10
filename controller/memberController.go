@@ -139,7 +139,7 @@ func (ctrl MemberController) AddComment(c *gin.Context) {
 		respFail(c, errCodeParam, "评论内容过长(最多 1000 字)")
 		return
 	}
-	art, _ := new(Article).GetPublishedArticleInfo(articleId)
+	art, _ := new(Article).GetPublishedArticleInfo(currentArticleViewer(c), articleId)
 	if art.Id == 0 {
 		respFail(c, errCodeNotFound, "文章不存在或未发布")
 		return
