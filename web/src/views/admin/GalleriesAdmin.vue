@@ -189,10 +189,13 @@ onMounted(load)
         </el-select>
         <span v-if="form.articleId > 0" class="muted" style="margin-left:10px">{{ $t('gallery.visibilityFollowsArticle') }}</span>
       </el-form-item>
-      <el-form-item :label="$t('gallery.tags')">
+      <el-form-item v-if="form.articleId === 0" :label="$t('gallery.tags')">
         <el-select v-model="form.tagIds" multiple filterable clearable style="width:100%" :placeholder="$t('gallery.tagsPh')">
           <el-option v-for="tag in tagsList" :key="tag.id" :label="tag.tagName" :value="tag.id" />
         </el-select>
+      </el-form-item>
+      <el-form-item v-else :label="$t('gallery.tags')">
+        <span class="muted">{{ $t('gallery.tagsFollowArticle') }}</span>
       </el-form-item>
       <el-form-item :label="$t('gallery.images')">
         <div class="images-editor">

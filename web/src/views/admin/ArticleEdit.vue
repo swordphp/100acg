@@ -48,7 +48,6 @@ const f = reactive({
   galleryTitle: '',
   galleryDescription: '',
   galleryImages: [],
-  galleryTagIds: [],
 })
 const galleryUploading = ref(false)
 
@@ -91,7 +90,6 @@ async function load() {
       f.galleryTitle = g.title || ''
       f.galleryDescription = g.description || ''
       f.galleryImages = (g.images || []).map((i) => (typeof i === 'string' ? i : i.url))
-      f.galleryTagIds = (g.tags || []).map((tag) => tag.id)
       mode.value = info.contentType === 'html' ? 'rich' : 'markdown'
       f.albumId = data.relationAlbumId && data.relationAlbumId > 0 ? data.relationAlbumId : -1
       f.tagIds = (data.relationTagsIds ? String(data.relationTagsIds).split(',') : [])
@@ -132,7 +130,6 @@ async function save(pubStatus) {
       galleryTitle: f.galleryTitle,
       galleryDescription: f.galleryDescription,
       galleryImages: JSON.stringify(f.galleryImages),
-      galleryTagIds: f.galleryTagIds.join(','),
     })
     ElMessage.success(t('common.saved'))
     router.push({ name: 'admin-articles' })
@@ -270,12 +267,6 @@ onMounted(load)
             <img :src="u" alt="" />
             <button type="button" @click="removeGalleryImage(i)">×</button>
           </div>
-        </div>
-        <div v-if="tagsList.length" style="margin-top:10px">
-          <div class="muted" style="margin-bottom:6px">{{ $t('article.galleryTags') }}</div>
-          <el-select v-model="f.galleryTagIds" multiple filterable clearable style="width:100%" :placeholder="$t('gallery.tagsPh')">
-            <el-option v-for="tag in tagsList" :key="tag.id" :label="tag.tagName" :value="tag.id" />
-          </el-select>
         </div>
       </div>
     </el-form-item>

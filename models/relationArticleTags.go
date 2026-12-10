@@ -29,7 +29,14 @@ func (model RelationArticleTags) TableName() string {
  */
 func (model RelationArticleTags) Relations(tagIds []int,articleId int) (affectRows int) {
     if len(tagIds) == 0 {
-        return 0
+        //传入空列表表示清空文章的全部标签
+        db := ConnInstance.Where("articleId = ?",articleId).Delete(&RelationArticleTags{})
+        if db.Error != nil {
+            Logf("manage relation between article and tag err,remove all err","%v",db.Error)
+        } else {
+            affectRows -= int(db.RowsAffected)
+        }
+        return
     }
     for _,tagId := range tagIds {
         row := RelationArticleTags{TagId: tagId, ArticleId: articleId}
