@@ -10,6 +10,7 @@ import Albums from '@/views/reader/Albums.vue'
 import AlbumPage from '@/views/reader/AlbumPage.vue'
 import Galleries from '@/views/reader/Galleries.vue'
 import GalleryPage from '@/views/reader/GalleryPage.vue'
+import ActivityWork from '@/views/reader/ActivityWork.vue'
 import About from '@/views/reader/About.vue'
 import Activities from '@/views/reader/Activities.vue'
 import Members from '@/views/reader/Members.vue'
@@ -29,6 +30,7 @@ const routes = [
       { path: 'gallery/:id', name: 'reader-gallery', component: GalleryPage, props: true },
       { path: 'activities', name: 'reader-activities', component: Activities },
       { path: 'activity/:id', name: 'reader-activity', component: () => import('@/views/reader/ActivityDetail.vue'), props: true },
+      { path: 'activity-work/:id', name: 'reader-activity-work', component: ActivityWork, props: true },
       { path: 'members', name: 'reader-members', component: Members },
       { path: 'about', name: 'about', component: About },
     ],

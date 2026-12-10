@@ -1,6 +1,6 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { marked } from 'marked'
 import api from '@/api'
@@ -11,6 +11,7 @@ import { uploadImage } from '@/utils/qiniu'
 const props = defineProps({ id: { type: [String, Number], required: true } })
 
 const route = useRoute()
+const router = useRouter()
 const { t } = useI18n()
 const auth = useAuthStore()
 
@@ -46,6 +47,10 @@ const phaseLabel = computed(() => {
 
 function isOwn(w) {
   return !!(auth.user && w.author && w.author.id === auth.user.id)
+}
+
+function workRoute(w) {
+  return { name: 'reader-activity-work', params: { id: w.id } }
 }
 
 function voteLabel(w) {
@@ -137,14 +142,15 @@ async function saveWork() {
   }
   busy.value = 'save'
   try {
-    await api.activityWorkSave({
+    const saved = await api.activityWorkSave({
       activityId: Number(props.id),
       title: form.title.trim(),
       cover: form.cover.trim(),
       link: form.link.trim(),
       content: form.content,
     })
-    await load()
+    // 提交成功后进入作品落地页,方便直接查看/分享完整作品
+    router.push(workRoute(saved))
   } catch (e) {
     flash(e.message || t('reader.activity.saveFailed'))
   } finally {
@@ -280,7 +286,7 @@ onMounted(async () => {
           </div>
           <div class="work-body">
             <div class="work-top">
-              <h3>{{ w.title }}</h3>
+              <h3><router-link :to="workRoute(w)">{{ w.title }}</router-link></h3>
               <span class="votes">{{ $t('reader.activity.voteCount', { n: w.votes }) }}</span>
             </div>
             <div class="work-author">
@@ -289,9 +295,12 @@ onMounted(async () => {
               <span>{{ w.author.nickName || $t('reader.members.unnamed') }}</span>
             </div>
             <p v-if="w.content" class="work-content">{{ w.content }}</p>
-            <a v-if="w.link" :href="w.link" target="_blank" rel="noopener" class="work-link">
-              {{ $t('reader.activity.openWork') }} ↗
-            </a>
+            <div class="work-links">
+              <router-link :to="workRoute(w)" class="work-link">{{ $t('reader.activity.viewWorkDetail') }} →</router-link>
+              <a v-if="w.link" :href="w.link" target="_blank" rel="noopener" class="work-link">
+                {{ $t('reader.activity.openWork') }} ↗
+              </a>
+            </div>
             <div class="work-actions">
               <span v-if="winnerId === w.id" class="winner-badge">🏆 {{ $t('reader.activity.winner') }}</span>
               <span v-else-if="isOwn(w)" class="own-mark">{{ $t('reader.activity.ownWork') }}</span>
@@ -368,7 +377,7 @@ onMounted(async () => {
         <template v-else>
           <p class="muted">{{ $t('reader.activity.submitClosed') }}</p>
           <p v-if="myWork" class="own-work-note">
-            {{ $t('reader.activity.workLocked') }}「{{ myWork.title }}」
+            {{ $t('reader.activity.workLocked') }}「<router-link :to="workRoute(myWork)">{{ myWork.title }}</router-link>」
           </p>
         </template>
       </template>
@@ -421,6 +430,9 @@ onMounted(async () => {
 .work-body { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; flex: 1; }
 .work-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .work-top h3 { margin: 0; font-size: 16px; line-height: 1.35; }
+.work-top h3 a { color: inherit; text-decoration: none; }
+.work-top h3 a:hover { color: var(--accent); }
+.work-links { display: flex; gap: 12px; flex-wrap: wrap; }
 .votes { color: var(--accent); font-weight: 700; white-space: nowrap; font-size: 13px; }
 .work-author { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .work-avatar { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
