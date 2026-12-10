@@ -76,6 +76,10 @@ func (ctrl AdminApiController) Upload(c *gin.Context) {
 		respFail(c, errCodeParam, "no file uploaded")
 		return
 	}
+	if uploadFile.Size > maxUploadImageBytes {
+		respFail(c, errCodeParam, "图片不能超过 1MB,请压缩后再上传")
+		return
+	}
 	fileHandle, err := uploadFile.Open()
 	if err != nil {
 		respFail(c, errCodeServer, err.Error())

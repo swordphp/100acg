@@ -40,6 +40,7 @@ func (uploadObj *QiNiuUpload) getToken() (upToken string) {
     }
     putPolicy := storage.PutPolicy{Scope: uploadObj.bucket}
     putPolicy.Expires = 7200 // 上传票据两小时有效
+    putPolicy.FsizeLimit = 1 << 20 // 单张图片上限 1MiB,前后端口径一致
     mac := qbox.NewMac(uploadObj.ak, uploadObj.sk)
     uploadObj.upToken = putPolicy.UploadToken(mac)
     uploadObj.tokenMakeTime = time.Now()

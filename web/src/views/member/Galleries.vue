@@ -160,6 +160,7 @@ onMounted(load)
           {{ uploading ? $t('memberGallery.uploading') : $t('memberGallery.addImages') }}
           <input type="file" accept="image/*" multiple hidden :disabled="uploading" @change="onFiles" />
         </label>
+        <span class="muted" style="font-size:13px">{{ $t('memberGallery.imageHint') }}</span>
         <div v-if="form.images.length" class="mg-thumbs">
           <div v-for="(u, i) in form.images" :key="u + i" class="mg-thumb">
             <img :src="u" alt="" />
