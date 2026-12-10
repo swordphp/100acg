@@ -28,8 +28,7 @@ const quillToolbar = [
   ['clean'],
 ]
 
-const f = reactive({ id: 0, title: '', uri: '', content: '', describe: '', tagIds: [], allowComment: 1, visibility: 'member', galleryTitle: '', galleryDescription: '', galleryImages: [] })
-const galleryUploading = ref(false)
+const f = reactive({ id: 0, title: '', uri: '', content: '', describe: '', tagIds: [], allowComment: 1, visibility: 'member' })
 const preview = computed(() => marked.parse(f.content || ''))
 
 async function load() {
@@ -45,10 +44,6 @@ async function load() {
       f.describe = info.brief || ''
       f.allowComment = info.allowComment === 0 ? 0 : 1
       f.visibility = ['public', 'member', 'private'].includes(info.visibility) ? info.visibility : 'member'
-      const g = data.gallery || {}
-      f.galleryTitle = g.title || ''
-      f.galleryDescription = g.description || ''
-      f.galleryImages = (g.images || []).map((i) => (typeof i === 'string' ? i : i.url))
       mode.value = info.contentType === 'html' ? 'rich' : 'markdown'
       tagsList.value = data.tagsList || []
       f.tagIds = (data.relationTagsIds ? String(data.relationTagsIds).split(',') : [])
@@ -100,9 +95,6 @@ async function save(pub) {
       albumId: -1,
       allowComment: f.allowComment,
       visibility: f.visibility,
-      galleryTitle: f.galleryTitle,
-      galleryDescription: f.galleryDescription,
-      galleryImages: JSON.stringify(f.galleryImages),
     })
     router.push('/member')
   } catch (e) {
@@ -130,27 +122,6 @@ async function onUpload(ev) {
   } finally {
     ev.target.value = ''
   }
-}
-
-async function onGalleryFiles(ev) {
-  const files = Array.from(ev.target.files || [])
-  ev.target.value = ''
-  if (!files.length) return
-  galleryUploading.value = true
-  try {
-    for (const file of files) {
-      const url = await uploadImage(file)
-      if (url) f.galleryImages.push(url)
-    }
-  } catch (e) {
-    err.value = e.message || t('memberEdit.uploadFailed')
-  } finally {
-    galleryUploading.value = false
-  }
-}
-
-function removeGalleryImage(i) {
-  f.galleryImages.splice(i, 1)
 }
 
 onMounted(load)
@@ -204,21 +175,10 @@ onMounted(load)
 
     <div class="field">
       <label>{{ $t('memberEdit.gallery') }}</label>
-      <input v-model="f.galleryTitle" class="input" :placeholder="$t('memberEdit.galleryTitlePh')" />
-      <textarea v-model="f.galleryDescription" class="input" style="min-height:56px;margin-top:8px" :placeholder="$t('memberEdit.galleryDescPh')"></textarea>
-      <div style="display:flex;align-items:center;gap:12px;margin-top:8px">
-        <label class="btn small" style="cursor:pointer">
-          {{ galleryUploading ? $t('memberEdit.galleryUploading') : $t('memberEdit.galleryAddImages') }}
-          <input type="file" accept="image/*" multiple hidden :disabled="galleryUploading" @change="onGalleryFiles" />
-        </label>
-        <span class="muted" style="font-size:13px">{{ $t('memberEdit.galleryHint') }}</span>
-      </div>
-      <div v-if="f.galleryImages.length" class="gallery-thumbs">
-        <div v-for="(u, i) in f.galleryImages" :key="u + i" class="gallery-thumb">
-          <img :src="u" alt="" />
-          <button type="button" @click="removeGalleryImage(i)">×</button>
-        </div>
-      </div>
+      <p class="muted" style="margin:0;font-size:13px">
+        {{ $t('memberEdit.galleryMovedHint') }}
+        <router-link to="/member/galleries">{{ $t('memberGallery.title') }} »</router-link>
+      </p>
     </div>
 
     <div class="field">
@@ -272,13 +232,6 @@ onMounted(load)
   border-radius: 12px;
 }
 :global(.rich-editor .ql-editor) { min-height: 420px; font-size: 15px; }
-.gallery-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px; margin-top: 10px; }
-.gallery-thumb { position: relative; aspect-ratio: 1 / 1; border-radius: 6px; overflow: hidden; border: 1px solid #e4e7ed; }
-.gallery-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.gallery-thumb button {
-  position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; line-height: 18px;
-  border: none; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; cursor: pointer; font-size: 14px;
-}
 .tag-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .tag-pill {
   padding: 5px 14px; border-radius: 999px; border: 1px solid var(--border);
