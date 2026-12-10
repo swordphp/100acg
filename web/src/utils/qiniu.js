@@ -1,4 +1,5 @@
 import api from '@/api'
+import { compressImage, MAX_IMAGE_BYTES } from './imageCompress'
 
 // 生成七牛对象 key:pathTo + yyyyMM/时间戳-随机.ext
 function buildKey(name, pathTo) {
@@ -44,11 +45,16 @@ export async function directUpload(file, onProgress) {
 
 /**
  * 优先直传七牛,失败回退到后端转发上传(本地磁盘/七牛均可)。
+ * 超过 1MB 的图片会先在前端压缩,压缩不到 1MB 以内则直接报错,不发请求。
  */
 export async function uploadImage(file, onProgress) {
+  const out = await compressImage(file)
+  if (out.size > MAX_IMAGE_BYTES) {
+    throw new Error('图片压缩后仍超过 1MB,请换一张更小的图片')
+  }
   try {
-    return await directUpload(file, onProgress)
+    return await directUpload(out, onProgress)
   } catch (e) {
-    return await api.upload(file, file.name)
+    return await api.upload(out, out.name)
   }
 }

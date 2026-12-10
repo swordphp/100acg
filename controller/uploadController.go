@@ -13,6 +13,9 @@ type UploadController struct {
 
 var CUpload UploadController
 
+// 单张图片上传上限 1MiB:前端会先压缩,这里兜底防止绕过前端直传大图
+const maxUploadImageBytes = 1 << 20
+
 /**
  * Token 下发七牛直传票据与上传地址,供浏览器直接把文件传到七牛
  * (不经过本站后端,从而不消耗 frp 流量)。
