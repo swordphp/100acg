@@ -229,7 +229,7 @@ onMounted(load)
 .md-split { display: flex; gap: 16px; width: 100%; }
 .md-split > * { flex: 1; min-width: 0; }
 .md-preview { border: 1px solid #e4e7ed; border-radius: 4px; padding: 10px 14px; overflow: auto; max-height: 420px; background: #fafafa; }
-.rich-editor { width: 100%; }
-.rich-editor :deep(.ql-editor) { min-height: 360px; font-size: 15px; }
+:global(.rich-editor) { width: 100%; }
+:global(.rich-editor .ql-editor) { min-height: 420px; font-size: 15px; }
 .muted { color: #999; font-size: 13px; }
 </style>

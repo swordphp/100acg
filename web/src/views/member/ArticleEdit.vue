@@ -154,7 +154,7 @@ onMounted(load)
         content-type="html"
         theme="snow"
         :toolbar="quillToolbar"
-        style="background:#fff;border-radius:12px"
+        class="rich-editor"
       />
     </div>
 
@@ -177,3 +177,13 @@ onMounted(load)
     </div>
   </div>
 </template>
+
+<style scoped>
+:global(.rich-editor) {
+  width: 100%;
+  min-height: 420px;
+  background: #fff;
+  border-radius: 12px;
+}
+:global(.rich-editor .ql-editor) { min-height: 420px; font-size: 15px; }
+</style>
