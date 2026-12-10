@@ -359,23 +359,19 @@ html[data-theme="light"] .timeline-card:hover {
   font-size: 20px; margin: 0 0 20px; padding-left: 14px;
   border-left: 4px solid var(--accent); line-height: 1.2;
 }
-.timeline { position: relative; padding: 10px 0 6px; }
+.timeline { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0 5%; padding: 8px 0 10px; }
 .timeline::before {
-  content: ""; position: absolute; left: 14px; top: 0; bottom: 0; width: 2px;
+  content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px;
   background: linear-gradient(var(--accent), var(--accent-2));
-  opacity: .5;
+  transform: translateX(-50%); opacity: .45; z-index: 0;
 }
-.timeline-item { position: relative; width: 100%; padding: 0 40px 30px 44px; }
-.timeline-item.right { padding: 0 0 30px 84px; }
-.timeline-item::after {
-  content: ""; position: absolute; top: 14px; left: 8px; width: 14px; height: 14px;
-  border-radius: 50%; background: var(--accent);
-  box-shadow: 0 0 0 4px var(--bg), 0 0 16px var(--accent);
-}
-.timeline-item.right::after { left: 8px; right: auto; }
+/* 拉链式:左右两列贴着中线,右列整体下移半张卡,上下错开咬合 */
+.timeline-col { display: flex; flex-direction: column; gap: 26px; position: relative; z-index: 1; }
+.timeline-col.right { padding-top: 120px; }
+.timeline-item { position: relative; }
 .timeline-card {
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-  box-shadow: var(--shadow); padding: 22px 24px; position: relative;
+  box-shadow: var(--shadow); padding: 22px 24px; position: relative; z-index: 1;
 }
 .timeline-item.upcoming .timeline-card { box-shadow: 0 0 0 1px var(--accent), var(--shadow-hover); }
 .timeline-date { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
@@ -387,10 +383,11 @@ html[data-theme="light"] .timeline-card:hover {
 .timeline-cover { margin: 4px 0 14px; }
 .timeline-cover img { width: 100%; height: auto; }
 @media (max-width: 760px) {
-  .timeline::before { left: 14px; }
-  .timeline-item, .timeline-item.right { width: 100%; margin-left: 0; padding: 0 0 26px 40px; }
-  .timeline-item.right { padding-left: 64px; }
-  .timeline-item::after, .timeline-item.right::after { left: 8px; right: auto; }
+  .timeline { display: flex; flex-direction: column; gap: 18px; }
+  .timeline::before { display: none; }
+  .timeline-col { display: contents; }
+  .timeline-col.right { padding-top: 0; }
+  .timeline-item { order: var(--order, 0); }
 }
 
 /* ===== 成员墙 ===== */
