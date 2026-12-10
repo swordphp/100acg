@@ -51,7 +51,7 @@ func (PublicApi) TagArticles(c *gin.Context) {
 		return
 	}
 	articleIds := new(RelationArticleTags).GetArticleIdsByTagId(tagId)
-	articles, _ := new(Article).GetPublishedArticlesByIds(articleIds)
+	articles, _ := new(Article).GetPublishedArticlesByIds(currentArticleViewer(c), articleIds)
 	respOK(c, scrubArticleAuthors(articles))
 }
 
@@ -82,7 +82,7 @@ func (PublicApi) AlbumInfo(c *gin.Context) {
 		return
 	}
 	articleIds := new(RelationArticleAlbums).GetArticleIdsByAlbumId(albumId)
-	articles, _ := new(Article).GetPublishedArticlesByIds(articleIds)
+	articles, _ := new(Article).GetPublishedArticlesByIds(currentArticleViewer(c), articleIds)
 	respOK(c, gin.H{"album": album, "articles": scrubArticleAuthors(articles)})
 }
 

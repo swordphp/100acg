@@ -44,6 +44,7 @@ const f = reactive({
   pubStatus: 1,
   independPage: 0,
   allowComment: 1,
+  visibility: 'member',
 })
 
 const preview = computed(() => marked.parse(f.content || ''))
@@ -80,6 +81,7 @@ async function load() {
       f.pubStatus = info.pubStatus === 0 ? 0 : 1
       f.independPage = info.independPage === 1 ? 1 : 0
       f.allowComment = info.allowComment === 0 ? 0 : 1
+      f.visibility = ['public', 'member', 'private'].includes(info.visibility) ? info.visibility : 'member'
       mode.value = info.contentType === 'html' ? 'rich' : 'markdown'
       f.albumId = data.relationAlbumId && data.relationAlbumId > 0 ? data.relationAlbumId : -1
       f.tagIds = (data.relationTagsIds ? String(data.relationTagsIds).split(',') : [])
@@ -116,6 +118,7 @@ async function save(pubStatus) {
       pubStatus: pubStatus != null ? pubStatus : f.pubStatus,
       independPage: f.independPage,
       allowComment: f.allowComment,
+      visibility: f.visibility,
     })
     ElMessage.success(t('common.saved'))
     router.push({ name: 'admin-articles' })
@@ -219,6 +222,14 @@ onMounted(load)
     <el-form-item :label="$t('article.independPage')">
       <el-switch v-model="f.independPage" :active-value="1" :inactive-value="0" />
       <span class="muted" style="margin-left:10px">{{ $t('article.independHint') }}</span>
+    </el-form-item>
+    <el-form-item :label="$t('article.visibility')">
+      <el-radio-group v-model="f.visibility">
+        <el-radio value="member">{{ $t('article.visibilityMember') }}</el-radio>
+        <el-radio value="public">{{ $t('article.visibilityPublic') }}</el-radio>
+        <el-radio value="private">{{ $t('article.visibilityPrivate') }}</el-radio>
+      </el-radio-group>
+      <span class="muted" style="margin-left:10px">{{ $t('article.visibilityHint') }}</span>
     </el-form-item>
     <el-form-item :label="$t('article.allowComment')">
       <el-switch v-model="f.allowComment" :active-value="1" :inactive-value="0" />

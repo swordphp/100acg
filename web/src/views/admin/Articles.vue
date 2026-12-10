@@ -14,6 +14,18 @@ const page = ref(1)
 const pageSize = 20
 const loading = ref(false)
 
+function visibilityLabel(v) {
+  if (v === 'public') return t('article.visibilityPublic')
+  if (v === 'private') return t('article.visibilityPrivate')
+  return t('article.visibilityMember')
+}
+
+function visibilityTagType(v) {
+  if (v === 'public') return 'success'
+  if (v === 'private') return 'danger'
+  return 'warning'
+}
+
 async function load(p = 1) {
   loading.value = true
   try {
@@ -57,6 +69,13 @@ onMounted(() => load(1))
       <template #default="{ row }">
         <el-tag :type="row.pubStatus === 1 ? 'success' : 'info'" size="small">
           {{ row.pubStatus === 1 ? $t('article.published') : $t('article.draft') }}
+        </el-tag>
+      </template>
+    </el-table-column>
+    <el-table-column :label="$t('article.visibility')" width="120">
+      <template #default="{ row }">
+        <el-tag :type="visibilityTagType(row.visibility)" size="small">
+          {{ visibilityLabel(row.visibility) }}
         </el-tag>
       </template>
     </el-table-column>

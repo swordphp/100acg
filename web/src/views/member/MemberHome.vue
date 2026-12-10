@@ -27,6 +27,12 @@ function syncProfile() {
   profile.tagline = (auth.user && auth.user.tagline) || ''
 }
 
+function visibilityLabel(v) {
+  if (v === 'public') return t('memberArea.visibilityPublic')
+  if (v === 'private') return t('memberArea.visibilityPrivate')
+  return t('memberArea.visibilityMember')
+}
+
 async function loadArticles() {
   loading.value = true
   try {
@@ -218,6 +224,7 @@ async function copyInvite(code) {
           <div class="muted" style="font-size:13px">
             {{ fmtDate(a.updateTime, true) }}
             <span class="badge" :class="{ draft: a.pubStatus !== 1 }" style="margin-left:8px">{{ a.pubStatus === 1 ? $t('memberArea.published') : $t('memberArea.draft') }}</span>
+            <span class="badge" style="margin-left:8px">{{ visibilityLabel(a.visibility) }}</span>
           </div>
         </div>
         <router-link :to="`/member/edit/${a.id}`" class="btn small">{{ $t('memberArea.edit') }}</router-link>

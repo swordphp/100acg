@@ -24,7 +24,8 @@ func ApiRouter(router *gin.Engine) {
 
 	apiGroup := router.Group("/api", middleware.APIInstalledGuard())
 	{
-		article := apiGroup.Group("/article/")
+		// 文章接口需要读取会话以判断读者身份(成员/作者/管理员),从而实现可见范围过滤
+		article := apiGroup.Group("/article/", sessionMW)
 		{
 			articleApi := new(controller.ArticleApi)
 			article.GET("info/:id", articleApi.ArticleInfo)
@@ -32,20 +33,23 @@ func ApiRouter(router *gin.Engine) {
 		}
 
 		publicApi := new(controller.PublicApi)
-		apiGroup.GET("/siteinfo", publicApi.SiteInfo)
-		apiGroup.GET("/tags", publicApi.Tags)
-		apiGroup.GET("/tag/:id/articles", publicApi.TagArticles)
-		apiGroup.GET("/albums/:page", publicApi.Albums)
-		apiGroup.GET("/album/:id", publicApi.AlbumInfo)
-		apiGroup.GET("/activities", publicApi.Activities)
-		apiGroup.GET("/activity/:id", publicApi.ActivityInfo)
-		apiGroup.GET("/members", publicApi.Members)
+		pub := apiGroup.Group("", sessionMW)
+		{
+			pub.GET("/siteinfo", publicApi.SiteInfo)
+			pub.GET("/tags", publicApi.Tags)
+			pub.GET("/tag/:id/articles", publicApi.TagArticles)
+			pub.GET("/albums/:page", publicApi.Albums)
+			pub.GET("/album/:id", publicApi.AlbumInfo)
+			pub.GET("/activities", publicApi.Activities)
+			pub.GET("/activity/:id", publicApi.ActivityInfo)
+			pub.GET("/members", publicApi.Members)
 
-		//RSS 订阅
-		apiGroup.GET("/rss", controller.CRss.Rss)
+			//RSS 订阅(匿名,仅公开文章)
+			pub.GET("/rss", controller.CRss.Rss)
 
-		//文章评论(公开只读)
-		apiGroup.GET("/comments/article/:id", controller.CComment.ListByArticle)
+			//文章评论(公开只读,但会校验文章对当前读者的可见性)
+			pub.GET("/comments/article/:id", controller.CComment.ListByArticle)
+		}
 
 		//认证:登录 / 退出 / 当前用户 / 邀请码注册(公开,需已安装)
 		auth := apiGroup.Group("/auth", sessionMW)
