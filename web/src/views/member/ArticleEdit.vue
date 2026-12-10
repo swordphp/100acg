@@ -56,9 +56,9 @@ async function load() {
   }
 }
 
-function switchMode(t) {
-  if (t === mode.value) return
-  if (t === 'rich') {
+function switchMode(target) {
+  if (target === mode.value) return
+  if (target === 'rich') {
     f.content = marked.parse(f.content || '')
     mode.value = 'rich'
   } else {
