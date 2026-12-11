@@ -7,7 +7,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { QuillEditor } from '@vueup/vue-quill'
 import '@vueup/vue-quill/dist/vue-quill.snow.css'
 import api from '@/api'
-import { uploadImage } from '@/utils/upload'
+import { uploadImage } from '@/utils/qiniu'
 
 const props = defineProps({ id: { type: [String, Number], default: 0 } })
 const router = useRouter()

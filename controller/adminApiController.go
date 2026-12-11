@@ -101,7 +101,7 @@ func (ctrl AdminApiController) Upload(c *gin.Context) {
 		return
 	}
 
-	//按配置选择存储后端,默认本地磁盘;qiniu / r2 走云端对象存储
+	//按配置选择存储后端,默认本地磁盘;qiniu 走七牛云
 	driver := strings.ToLower(strings.TrimSpace(webConf["storage.driver"]))
 	var viewUrl string
 	var upErr error
@@ -109,13 +109,7 @@ func (ctrl AdminApiController) Upload(c *gin.Context) {
 		var upName string
 		upName, upErr = lib.QiNiuUploader.UpLoadFile(filename, buf.Bytes(), uploadFile.Size)
 		if upErr == nil {
-			viewUrl = lib.FileURL(upName)
-		}
-	} else if driver == "r2" {
-		key := lib.StoragePathTo() + filename
-		upErr = lib.R2Uploader.PutObject(key, buf.Bytes(), lib.ContentTypeByKey(filename))
-		if upErr == nil {
-			viewUrl = lib.R2Uploader.PublicURL(key)
+			viewUrl = webConf["fileviewurlpre"] + upName
 		}
 	} else {
 		var upName string

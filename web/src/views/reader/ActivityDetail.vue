@@ -6,7 +6,7 @@ import { marked } from 'marked'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { fmtDate } from '@/utils/format'
-import { uploadImage } from '@/utils/upload'
+import { uploadImage } from '@/utils/qiniu'
 
 const props = defineProps({ id: { type: [String, Number], required: true } })
 

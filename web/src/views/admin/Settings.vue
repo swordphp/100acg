@@ -22,10 +22,9 @@ const sysForm = reactive({
   fileviewurlpre: '',
   about: '',
   qiniu: { bucket: '', ak: '', sk: '', zone: 'ZoneHuanan', https: '1', usecdndomain: '0', pathto: '' },
-  r2: { accountid: '', endpoint: '', bucket: '', accesskeyid: '', secretaccesskey: '', publicurlpre: '', pathto: '' },
   smtp: { host: '', port: '465', user: '', password: '', from: '', fromname: '100ACG', secure: '1' },
 })
-const sysFlags = reactive({ skSet: false, r2SecretSet: false, passSet: false })
+const sysFlags = reactive({ skSet: false, passSet: false })
 const sysSaving = ref(false)
 
 async function loadSite() {
@@ -69,16 +68,6 @@ async function loadSys() {
       sysFlags.skSet = !!d.qiniu.skSet
     }
     sysForm.qiniu.sk = ''
-    if (d.r2) {
-      sysForm.r2.accountid = d.r2.accountid || ''
-      sysForm.r2.endpoint = d.r2.endpoint || ''
-      sysForm.r2.bucket = d.r2.bucket || ''
-      sysForm.r2.accesskeyid = d.r2.accesskeyid || ''
-      sysForm.r2.publicurlpre = d.r2.publicurlpre || ''
-      sysForm.r2.pathto = d.r2.pathto || ''
-      sysFlags.r2SecretSet = !!d.r2.secretSet
-    }
-    sysForm.r2.secretaccesskey = ''
     if (d.smtp) {
       sysForm.smtp.host = d.smtp.host || ''
       sysForm.smtp.port = d.smtp.port || '465'
@@ -106,13 +95,6 @@ async function saveSys() {
       'qiniu.https': sysForm.qiniu.https || '1',
       'qiniu.usecdndomain': sysForm.qiniu.usecdndomain || '0',
       'qiniu.pathto': sysForm.qiniu.pathto || '',
-      'r2.accountid': sysForm.r2.accountid,
-      'r2.endpoint': sysForm.r2.endpoint,
-      'r2.bucket': sysForm.r2.bucket,
-      'r2.accesskeyid': sysForm.r2.accesskeyid,
-      'r2.secretaccesskey': sysForm.r2.secretaccesskey,
-      'r2.publicurlpre': sysForm.r2.publicurlpre,
-      'r2.pathto': sysForm.r2.pathto,
       'smtp.host': sysForm.smtp.host,
       'smtp.port': sysForm.smtp.port,
       'smtp.user': sysForm.smtp.user,
@@ -232,8 +214,7 @@ onMounted(() => { loadSite(); loadSys(); load() })
       <el-form-item label="存储方式">
         <el-select v-model="sysForm.storageDriver" style="width:220px">
           <el-option label="本地磁盘 local" value="local" />
-          <el-option label="Cloudflare R2(推荐)" value="r2" />
-          <el-option label="七牛云 qiniu" value="qiniu" />
+          <el-option label="七牛云 qiniu(推荐)" value="qiniu" />
         </el-select>
       </el-form-item>
       <el-form-item label="图片访问域名">
@@ -253,23 +234,6 @@ onMounted(() => { loadSite(); loadSys(); load() })
       </el-form-item>
       <el-form-item label="Path 前缀">
         <el-input v-model="sysForm.qiniu.pathto" placeholder="可选,如 uploads/" />
-      </el-form-item>
-
-      <el-divider content-position="left">Cloudflare R2</el-divider>
-      <el-form-item label="Account ID"><el-input v-model="sysForm.r2.accountid" /></el-form-item>
-      <el-form-item label="Endpoint">
-        <el-input v-model="sysForm.r2.endpoint" placeholder="留空则用 https://<accountid>.r2.cloudflarestorage.com" />
-      </el-form-item>
-      <el-form-item label="Bucket"><el-input v-model="sysForm.r2.bucket" /></el-form-item>
-      <el-form-item label="Access Key ID"><el-input v-model="sysForm.r2.accesskeyid" /></el-form-item>
-      <el-form-item label="Secret Access Key">
-        <el-input v-model="sysForm.r2.secretaccesskey" type="password" :placeholder="sysFlags.r2SecretSet ? '已设置,留空表示不修改' : '未设置'" />
-      </el-form-item>
-      <el-form-item label="公开访问前缀">
-        <el-input v-model="sysForm.r2.publicurlpre" placeholder="https://img.example.com/(以 / 结尾)" />
-      </el-form-item>
-      <el-form-item label="Path 前缀">
-        <el-input v-model="sysForm.r2.pathto" placeholder="可选,如 uploads/" />
       </el-form-item>
 
       <el-divider content-position="left">邮件服务 SMTP(注册验证码)</el-divider>

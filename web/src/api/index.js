@@ -83,7 +83,7 @@ export const api = {
   activityVote: (activityId, workId) => call(http.post('/api/member/activity/vote', form({ activityId, workId }))),
 
   // ---- 七牛直传票据 ----
-  uploadToken: (name) => call(http.get('/api/upload/token', { params: name ? { name } : {} })),
+  uploadToken: () => call(http.get('/api/upload/token')),
 
   // ---- 管理端:会话 ----
   login: (email, password) => call(http.post('/admin/api/login', form({ email, password }))),
