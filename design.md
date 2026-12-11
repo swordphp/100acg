@@ -1,7 +1,7 @@
 # 100ACG 社团空间 · 设计文档
 
 > 面向一个动漫社团的对外站点与成员社区:文章、相册、活动报名/作品/投票、成员墙与邀请码。
-> 单个 Go 二进制 + 内嵌 Vue SPA,SQLite 免安装,图片走七牛 CDN,生产部署在一台低功耗小主机上。
+> 单个 Go 二进制 + 内嵌 Vue SPA,SQLite 免安装,图片走对象存储 + CDN(七牛 / Cloudflare R2),生产部署在一台低功耗小主机上。
 
 本文档描述**当前实现**,不是最初版本的设计稿。历史设计(单机博客、安装向导)仍保留为其中的基础设施部分。
 
@@ -37,7 +37,7 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
    ├── /api/install*    安装向导
    │
    ├── GORM ── SQLite (默认, 纯 Go, 无 CGO) / MySQL
-   └── 七牛云 OSS + CDN (浏览器直传)
+   └── 对象存储: 七牛云 / Cloudflare R2 (浏览器直传)
 ```
 
 - **一套 SPA 覆盖读者端、成员中心与后台**,Vue Router 按路径分区;后台与富文本编辑器异步分包,
@@ -73,7 +73,7 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 | 富文本 | Quill(按需加载) |
 | Markdown | `marked`(编辑预览与读者端渲染) |
 | 国际化 | vue-i18n 中 / 英,localStorage 持久化 |
-| 图片 | 七牛云对象存储 + CDN;本地磁盘为兜底 |
+| 图片 | 七牛云对象存储 / Cloudflare R2 + CDN;本地磁盘为兜底 |
 | RSS | `gorilla/feeds` |
 | 日志 | logrus + 轮转 |
 
@@ -93,9 +93,9 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 │   ├── memberGalleryController.go     成员独立相册管理
 │   ├── memberController.go            成员中心:我的文章、标签、头像预设…
 │   ├── adminApiController.go          后台接口、文章保存核心逻辑
-│   └── uploadController.go            七牛直传票据
+│   └── uploadController.go            对象存储直传(qiniu 票据 / R2 表单策略)
 ├── models/                 模型与查询;base.go 选库、AutoMigrate
-├── library/                配置、安装、七牛上传、预置头像清单、工具
+├── library/                配置、安装、七牛/R2 上传、预置头像清单、工具
 ├── middleware/             会话用户缓存、成员鉴权、gzip、访问日志
 ├── web/
 │   ├── src/
@@ -103,7 +103,7 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 │   │   ├── views/member    个人资料、写文章、美图(可能)们
 │   │   ├── views/admin     后台各管理页
 │   │   ├── components      GalleryFanCard、连击卡片、主题/语言切换…
-│   │   ├── utils/qiniu.js        浏览器直传七牛
+│   │   ├── utils/upload.js       浏览器直传七牛 / R2
 │   │   ├── utils/imageCompress.js 前端图片压缩(≤1MB)
 │   │   ├── api/index.js    统一接口层(axios)
 │   │   ├── i18n            zh.js / en.js
@@ -206,11 +206,11 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 | GET | `/api/auth/me` | 当前用户 |
 | POST | `/api/auth/profile` / `password` | 改资料(昵称、头像、标签)/ 改密码 |
 | GET | `/api/member/tags` | 可用标签 |
-| GET | `/api/member/avatar-presets` | 预置头像列表(七牛 `avatars/anime/` 前缀) |
+| GET | `/api/member/avatar-presets` | 预置头像列表(对象存储 `avatars/anime/` 前缀) |
 | GET/POST | `/api/member/galleries`、`/gallery/:id`、`/gallery/save`、`/gallery/remove` | 成员相册(美图(可能)们) |
 | POST | `/api/member/article/save`、`remove` | 我的文章 |
 | GET | `/api/member/invites`、`POST /invite/generate` | 邀请码 |
-| GET | `/api/upload/token` | 七牛直传票据(成员可用) |
+| GET | `/api/upload/token` | 直传信息:qiniu 票据 / R2 预签名表单(成员可用) |
 | POST | `/api/activity/signup` 等 | 报名、作品、投票 |
 
 ### 7.3 管理端(`/admin/api`,会话 + 管理员角色)
@@ -222,13 +222,19 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 
 ## 8. 图片存储与上传
 
-### 8.1 直传七牛
+### 8.1 直传对象存储(qiniu / R2)
 
-1. 前端 `uploadImage(file)` 先调 `/api/upload/token` 拿票据、上传地址与 CDN 域名。
-2. 浏览器用 `FormData` 直接 POST 到七牛上传域名,**不经过小主机**,不消耗 frp 流量。
-3. 失败时回退到后端转发上传(`/admin/api/upload`),本地存储模式也走这里。
+前端 `uploadImage(file)` 先调 `/api/upload/token?name=...`,按返回的 `driver` 走不同直传方式,
+都不经过小主机、不消耗 frp 流量:
 
-七牛票据由 `library/qiniuupload.go` 生成,缓存 2 小时,并带 `fsizeLimit = 1MiB`。
+- **qiniu**:返回上传票据 + 上传地址,浏览器 `FormData` POST 到七牛(票据带 `fsizeLimit = 1MiB`,
+  缓存 2 小时,见 `library/qiniuupload.go`)。
+- **R2**:服务端用 `library/r2upload.go`(MinIO S3 客户端)生成对象 key 与 S3 **POST 表单策略**,
+  策略里固定 key、Content-Type,并用 `content-length-range` 限制 1MiB;浏览器把签名字段和文件
+  一起 POST 到 R2。
+- 失败时回退到后端转发上传(`/admin/api/upload`),本地存储模式也走这里;R2 分支由 Go 直接 PutObject。
+
+R2 需要:桶开启公开访问(自定义域名或 `r2.dev`)、给站点域名配置 CORS(允许 POST/GET)。
 
 ### 8.2 前端压缩
 
@@ -241,17 +247,27 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 
 ### 8.3 预置头像
 
-- 仓库根目录的 `anime_avatars_100px/` 由一次性脚本上传到七牛 `avatars/anime/<文件名>`。
+- 仓库根目录的 `anime_avatars_100px/` 已上传到对象存储 `avatars/anime/<文件名>`(迁移后在 R2)。
 - `library/anime_avatars.go` 内嵌文件名清单;`/api/member/avatar-presets` 结合 CDN 域名返回完整 URL。
 - 成员在个人资料页可从预置头像中点选,或上传本地图片并用内置裁剪框拖动/缩放后上传。
 
 ### 8.4 缩略图
 
-- 相册图片走七牛图片处理:后端 `library.ThumbURL` 为本站 CDN 图片生成
+- 相册图片走七牛图片处理:后端 `library.ThumbURL` 为七牛 CDN 图片生成
   `?imageView2/2/w/480` 地址,随相册 JSON 以 `thumbUrl` 返回;外链和本地图片该字段为空。
 - `GalleryFanCard` 与相册详情页的缩略图墙优先使用 `thumbUrl`,灯箱仍加载原图,
   首页与相册页的图片流量因此降到原来的几分之一。
-- 外链(如 picsum)不做处理,前端自动回退到原图地址。
+- R2 没有内置图片处理:迁移后 `thumbUrl` 为空,前端自动回退原图。R2 不计出网流量,
+  全尺寸图只影响加载速度,不增加带宽费用;需要时可在上传时预生成缩略图。
+
+### 8.5 迁移到 R2
+
+`./happyblog migrate-r2 [-dry-run] [-no-switch] [-workers=4]`(二进制子命令,需已安装):
+
+1. 用七牛 SDK 列出旧桶全部对象,并发下载(`fileviewurlpre` 域名)并上传到 R2,保留原 key;
+2. 逐表把旧域名前缀替换为 `r2.publicurlpre`(相册、文章头图/正文、用户头像、活动封面/正文、评论);
+3. 成功后把 `storage.driver` 切到 `r2`;`-dry-run` 只列对象,`-no-switch` 迁移但不切驱动。
+4. 对象已存在会跳过,可重复执行。
 
 ---
 
@@ -311,6 +327,8 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 - **管理端依赖按路由加载**:Element Plus 只在 `/admin` 首次进入时注册,Quill 由 Rollup 自动分包,
   两者都不再进入读者端入口;首屏冷启动从约 551KB 降到约 205KB。
 - **图片缩略图**:列表和缩略图墙用 480px 缩略图,灯箱才拉原图,七牛 CDN 流量随之下降。
+- **对象存储可切换**:`storage.driver` 支持 local / qiniu / r2,上传与访问统一经
+  `library.FileURL` 和各自的上传器;`migrate-r2` 子命令负责搬桶、改写数据库并切换驱动。
 - **可见性集中在查询层**:`ArticleViewer` + `visibilityCond`,避免接口各自为政。
 - **相册与文章共用标签**:减少一套标签管理;关联相册自动继承文章标签。
 - **成员与管理员共用保存逻辑**:`saveArticleCore` 统一校验与副作用,差异只在权限。
@@ -324,4 +342,4 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 - 首页相册卡不显示标签;相册标签只在详情页、成员列表与后台可见。
 - 预置头像清单内嵌在二进制里,新增头像需要重新发布。
 - 图片压缩会移除 EXIF(含拍摄方向),必要时可改为保留方向处理后压缩。
-- 静态资源目前由 Go 直接托管,后续可整体上七牛/对象存储进一步降低隧道流量。
+- 静态资源目前由 Go 直接托管,后续可整体上对象存储/CDN 进一步降低隧道流量。

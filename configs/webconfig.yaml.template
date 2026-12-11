@@ -44,7 +44,7 @@ serviceLog:
 
 # ===== 图片/文件存储 =====
 storage:
-  # 存储后端: local(默认,存服务器本地磁盘,免外部依赖) 或 qiniu(七牛云)
+  # 存储后端: local(默认,存服务器本地磁盘) / qiniu(七牛云) / r2(Cloudflare R2)
   driver: "local"
   # driver=local 时: 文件保存目录 与 对外访问 URL 前缀
   localpath: "./assets/uploads"
@@ -61,6 +61,19 @@ qiniuOSS:
   https: "1"
   zone: "ZoneHuanan"
   usecdndomain : "0"
+  pathto: ""
+
+# driver=r2 时生效(Cloudflare R2,S3 兼容)
+# accountid 为 Cloudflare 账号 ID;endpoint 留空则用 https://<accountid>.r2.cloudflarestorage.com
+r2:
+  accountid: ""
+  endpoint: ""
+  accesskeyid: ""
+  secretaccesskey: ""
+  bucket: ""
+  # 公开访问前缀:自定义域名(如 https://img.100acg.cc/)或 r2.dev 地址,必须以 / 结尾
+  publicurlpre: ""
+  # 可选对象前缀,如 uploads/
   pathto: ""
 
 # ===== 邮件服务(SMTP,用于成员注册验证码) =====
