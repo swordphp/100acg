@@ -40,13 +40,13 @@ export default {
   },
   reader: {
     galleries: {
-      title: 'Galleries',
-      latest: 'Latest galleries',
-      all: 'View all galleries',
+      title: 'Pretty pics (maybe)',
+      latest: 'Latest pics',
+      all: 'View all pics',
       count: '{n} photos',
       total: '{n} galleries',
       empty: 'No galleries yet.',
-      back: '« All galleries',
+      back: '« All pics',
       notFound: 'Gallery not found or not accessible.',
       relatedArticle: 'View related article',
       articleTitle: 'Gallery of this article',
@@ -70,7 +70,7 @@ export default {
     home: {
       sub: 'An anime club site · works, events and members',
       join: 'Join us',
-      albums: 'Browse galleries',
+      albums: 'Browse pics',
       about: 'About the club',
       latest: 'Latest',
       total: '{n} posts',

@@ -20,7 +20,7 @@ onMounted(async () => {
 <template>
   <router-link to="/" class="back-link">{{ $t('reader.backHome') }}</router-link>
   <div class="section-head" style="margin-top:6px">
-    <h2>{{ $t('reader.galleries.title') }}</h2>
+    <h2>{{ $t('memberGallery.title') }}</h2>
     <span class="more">{{ $t('reader.galleries.total', { n: galleries.length }) }}</span>
   </div>
 
