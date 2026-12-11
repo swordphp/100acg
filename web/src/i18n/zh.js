@@ -40,13 +40,13 @@ export default {
   },
   reader: {
     galleries: {
-      title: '相册',
-      latest: '最新相册',
-      all: '查看全部相册',
+      title: '美图(可能)们',
+      latest: '最新美图',
+      all: '查看全部美图',
       count: '{n} 张照片',
       total: '共 {n} 个相册',
       empty: '还没有相册。',
-      back: '« 全部相册',
+      back: '« 全部美图',
       notFound: '相册不存在或无权查看。',
       relatedArticle: '查看相关文章',
       articleTitle: '本文相册',
@@ -70,7 +70,7 @@ export default {
     home: {
       sub: '动漫社团的对外网站 · 作品、活动与成员社区',
       join: '加入我们',
-      albums: '浏览相册',
+      albums: '浏览美图',
       about: '关于社团',
       latest: '最新动态',
       total: '共 {n} 篇',
