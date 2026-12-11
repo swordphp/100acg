@@ -76,6 +76,15 @@ func (ctrl SettingController) SysConfigGet(c *gin.Context) {
             "usecdndomain": webConf["qiniuoss.usecdndomain"],
             "pathto":       webConf["qiniuoss.pathto"],
         },
+        "r2": gin.H{
+            "accountid":    webConf["r2.accountid"],
+            "endpoint":     webConf["r2.endpoint"],
+            "bucket":       webConf["r2.bucket"],
+            "accesskeyid":  webConf["r2.accesskeyid"],
+            "secretSet":    webConf["r2.secretaccesskey"] != "",
+            "publicurlpre": webConf["r2.publicurlpre"],
+            "pathto":       webConf["r2.pathto"],
+        },
         "smtp": gin.H{
             "host":     webConf["smtp.host"],
             "port":     webConf["smtp.port"],
@@ -112,6 +121,14 @@ func (ctrl SettingController) SysConfigSave(c *gin.Context) {
     }
     if v, ok := c.GetPostForm("qiniu.sk"); ok && strings.TrimSpace(v) != "" {
         updates["qiniuoss.sk"] = strings.TrimSpace(v)
+    }
+    for _, k := range []string{"accountid", "endpoint", "bucket", "accesskeyid", "publicurlpre", "pathto"} {
+        if v, ok := c.GetPostForm("r2." + k); ok {
+            updates["r2."+k] = strings.TrimSpace(v)
+        }
+    }
+    if v, ok := c.GetPostForm("r2.secretaccesskey"); ok && strings.TrimSpace(v) != "" {
+        updates["r2.secretaccesskey"] = strings.TrimSpace(v)
     }
     for _, k := range []string{"host", "port", "user", "from", "fromname", "secure"} {
         if v, ok := c.GetPostForm("smtp." + k); ok {

@@ -104,8 +104,7 @@ func getZone(zone string) (region *storage.Region, err error) {
 /**
  * 将文件上传到七牛云存储(后端转发方式)
  */
-func (uploadObj *QiNiuUpload) UpLoadFile(filename string, data []byte, dataLen int64) (distName string, err error) {
-    cfg := storage.Config{}
+func (uploadObj *QiNiuUpload) UpLoadFile(filename string, data []byte, dataLen int64) (distName string, err error) {    cfg := storage.Config{}
     cfg.Zone = uploadObj.zone
     cfg.UseHTTPS = uploadObj.https
     cfg.UseCdnDomains = false
@@ -119,4 +118,32 @@ func (uploadObj *QiNiuUpload) UpLoadFile(filename string, data []byte, dataLen i
         &ret, upToken, filename, bytes.NewReader(data), dataLen, &putExtra)
     distName = ret.Key
     return
+}
+
+// ListKeys 列出桶内全部对象 key(供迁移到其他存储使用).
+func (uploadObj *QiNiuUpload) ListKeys() (keys []string, err error) {
+    if !uploadObj.Configured() {
+        return nil, errors.New("七牛参数未配置")
+    }
+    cfg := storage.Config{}
+    cfg.Zone = uploadObj.zone
+    cfg.UseHTTPS = uploadObj.https
+    cfg.UseCdnDomains = false
+    mac := qbox.NewMac(uploadObj.ak, uploadObj.sk)
+    bucketManager := storage.NewBucketManager(mac, &cfg)
+    marker := ""
+    for {
+        entries, _, nextMarker, hasNext, listErr := bucketManager.ListFiles(uploadObj.bucket, "", "", marker, 1000)
+        if listErr != nil {
+            return keys, listErr
+        }
+        for _, entry := range entries {
+            keys = append(keys, entry.Key)
+        }
+        if !hasNext || nextMarker == "" {
+            break
+        }
+        marker = nextMarker
+    }
+    return keys, nil
 }
