@@ -1,15 +1,18 @@
 <script setup>
-import { reactive, ref } from 'vue'
+import { reactive, ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import LangSwitch from '@/components/LangSwitch.vue'
+import { elLocale } from '@/adminUi'
 
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
-const { t } = useI18n()
+const { t, locale } = useI18n()
+
+const elLocaleValue = computed(() => elLocale(locale.value))
 
 const form = reactive({ email: '', password: '' })
 const loading = ref(false)
@@ -33,21 +36,23 @@ async function onSubmit() {
 </script>
 
 <template>
-  <div class="login-wrap">
-    <el-card class="login-card">
-      <div class="login-top"><LangSwitch /></div>
-      <h2 class="login-title">{{ $t('login.title') }}</h2>
-      <el-form label-position="top" @submit.prevent="onSubmit">
-        <el-form-item :label="$t('login.email')">
-          <el-input v-model="form.email" placeholder="admin@example.com" @keyup.enter="onSubmit" />
-        </el-form-item>
-        <el-form-item :label="$t('login.password')">
-          <el-input v-model="form.password" type="password" show-password @keyup.enter="onSubmit" />
-        </el-form-item>
-        <el-button type="primary" style="width:100%" :loading="loading" @click="onSubmit">{{ $t('login.submit') }}</el-button>
-      </el-form>
-    </el-card>
-  </div>
+  <el-config-provider :locale="elLocaleValue">
+    <div class="login-wrap">
+      <el-card class="login-card">
+        <div class="login-top"><LangSwitch /></div>
+        <h2 class="login-title">{{ $t('login.title') }}</h2>
+        <el-form label-position="top" @submit.prevent="onSubmit">
+          <el-form-item :label="$t('login.email')">
+            <el-input v-model="form.email" placeholder="admin@example.com" @keyup.enter="onSubmit" />
+          </el-form-item>
+          <el-form-item :label="$t('login.password')">
+            <el-input v-model="form.password" type="password" show-password @keyup.enter="onSubmit" />
+          </el-form-item>
+          <el-button type="primary" style="width:100%" :loading="loading" @click="onSubmit">{{ $t('login.submit') }}</el-button>
+        </el-form>
+      </el-card>
+    </div>
+  </el-config-provider>
 </template>
 
 <style scoped>

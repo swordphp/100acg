@@ -6,11 +6,14 @@ import { ElMessage } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import LangSwitch from '@/components/LangSwitch.vue'
+import { elLocale } from '@/adminUi'
 
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
-const { t } = useI18n()
+const { t, locale } = useI18n()
+
+const elLocaleValue = computed(() => elLocale(locale.value))
 
 const activeMenu = computed(() => route.path)
 const nickName = computed(() => (auth.user && auth.user.nickName) || t('admin.menu.dashboard'))
@@ -23,42 +26,44 @@ async function onLogout() {
 </script>
 
 <template>
-  <el-container class="admin-root">
-    <el-aside width="210px" class="admin-aside">
-      <div class="brand">100ACG</div>
-      <el-menu :default-active="activeMenu" router unique-opened>
-        <el-menu-item index="/admin"><span>{{ $t('admin.menu.dashboard') }}</span></el-menu-item>
-        <el-menu-item index="/admin/articles"><span>{{ $t('admin.menu.articles') }}</span></el-menu-item>
-        <el-menu-item index="/admin/tags"><span>{{ $t('admin.menu.tags') }}</span></el-menu-item>
-        <el-menu-item index="/admin/albums"><span>{{ $t('admin.menu.albums') }}</span></el-menu-item>
-        <el-menu-item index="/admin/galleries"><span>{{ $t('admin.menu.galleries') }}</span></el-menu-item>
-        <el-menu-item index="/admin/activities"><span>{{ $t('admin.menu.activities') }}</span></el-menu-item>
-        <el-menu-item index="/admin/settings"><span>{{ $t('admin.menu.settings') }}</span></el-menu-item>
-        <el-menu-item index="/admin/users"><span>{{ $t('admin.menu.users') }}</span></el-menu-item>
-      </el-menu>
-    </el-aside>
+  <el-config-provider :locale="elLocaleValue">
+    <el-container class="admin-root">
+      <el-aside width="210px" class="admin-aside">
+        <div class="brand">100ACG</div>
+        <el-menu :default-active="activeMenu" router unique-opened>
+          <el-menu-item index="/admin"><span>{{ $t('admin.menu.dashboard') }}</span></el-menu-item>
+          <el-menu-item index="/admin/articles"><span>{{ $t('admin.menu.articles') }}</span></el-menu-item>
+          <el-menu-item index="/admin/tags"><span>{{ $t('admin.menu.tags') }}</span></el-menu-item>
+          <el-menu-item index="/admin/albums"><span>{{ $t('admin.menu.albums') }}</span></el-menu-item>
+          <el-menu-item index="/admin/galleries"><span>{{ $t('admin.menu.galleries') }}</span></el-menu-item>
+          <el-menu-item index="/admin/activities"><span>{{ $t('admin.menu.activities') }}</span></el-menu-item>
+          <el-menu-item index="/admin/settings"><span>{{ $t('admin.menu.settings') }}</span></el-menu-item>
+          <el-menu-item index="/admin/users"><span>{{ $t('admin.menu.users') }}</span></el-menu-item>
+        </el-menu>
+      </el-aside>
 
-    <el-container>
-      <el-header class="admin-header">
-        <el-button text @click="router.push({ name: 'admin-article-new' })">{{ $t('admin.writeArticle') }}</el-button>
-        <div class="spacer" />
-        <LangSwitch />
-        <a href="/" target="_blank" class="view-site">{{ $t('admin.viewSite') }}</a>
-        <el-dropdown @command="(c) => c === 'logout' && onLogout()">
-          <span class="user">{{ nickName }} <el-icon class="el-icon--right"><arrow-down /></el-icon></span>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="logout">{{ $t('admin.logout') }}</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-      </el-header>
+      <el-container>
+        <el-header class="admin-header">
+          <el-button text @click="router.push({ name: 'admin-article-new' })">{{ $t('admin.writeArticle') }}</el-button>
+          <div class="spacer" />
+          <LangSwitch />
+          <a href="/" target="_blank" class="view-site">{{ $t('admin.viewSite') }}</a>
+          <el-dropdown @command="(c) => c === 'logout' && onLogout()">
+            <span class="user">{{ nickName }} <el-icon class="el-icon--right"><arrow-down /></el-icon></span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="logout">{{ $t('admin.logout') }}</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </el-header>
 
-      <el-main class="admin-main">
-        <router-view />
-      </el-main>
+        <el-main class="admin-main">
+          <router-view />
+        </el-main>
+      </el-container>
     </el-container>
-  </el-container>
+  </el-config-provider>
 </template>
 
 <style scoped>

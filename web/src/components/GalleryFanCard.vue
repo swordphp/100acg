@@ -32,7 +32,7 @@ const layout = computed(() => {
 
 const items = computed(() =>
   shown.value.map((img, i) => ({
-    url: typeof img === 'string' ? img : img.url,
+    url: typeof img === 'string' ? img : img.thumbUrl || img.url,
     style: {
       '--tx': layout.value[i].tx,
       '--rot': layout.value[i].rot,
