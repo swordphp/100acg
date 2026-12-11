@@ -17,8 +17,10 @@ export default defineConfig({
         // 拆成多个块,HTTP/1.1 下浏览器并发下载,慢速隧道总吞吐更高
         manualChunks(id) {
           if (!id.includes('node_modules')) return
+          // Quill 只被两个动态导入的文章编辑器使用;交给 Rollup 自动分包,
+          // 否则会被归进读者端首屏也会加载的 vendor.
+          if (id.includes('quill') || id.includes('@vueup')) return undefined
           if (id.includes('element-plus')) return 'element-plus'
-          if (id.includes('quill')) return 'quill'
           if (id.includes('vue') || id.includes('pinia') || id.includes('@intlify') || id.includes('vue-demi')) return 'vue-vendor'
           return 'vendor'
         },

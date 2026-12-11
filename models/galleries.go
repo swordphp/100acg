@@ -33,6 +33,8 @@ type GalleryImage struct {
 	GalleryId int    `gorm:"column:galleryId;index" json:"-"`
 	Url       string `gorm:"column:url;size:512" json:"url"`
 	Sort      int    `gorm:"column:sort" json:"sort"`
+	// ThumbUrl 是七牛 CDN 图片的 480px 缩略图地址;外链为空,前端回退到 Url.
+	ThumbUrl string `gorm:"-" json:"thumbUrl,omitempty"`
 }
 
 func (GalleryImage) TableName() string {
@@ -99,22 +101,33 @@ func loadGalleryTags(rows []Gallery) {
 	}
 }
 
-// findGalleries 执行查询并补充相册标签。
+// fillGalleryThumbs 为相册图片补上七牛缩略图地址;外链没有图片处理能力,保持为空.
+func fillGalleryThumbs(rows []Gallery) {
+	for i := range rows {
+		for j := range rows[i].Images {
+			rows[i].Images[j].ThumbUrl = ThumbURL(rows[i].Images[j].Url, 480)
+		}
+	}
+}
+
+// findGalleries 执行查询并补充相册标签、缩略图地址。
 func findGalleries(q *gorm.DB) (rows []Gallery, err error) {
 	err = q.Find(&rows).Error
 	if err == nil {
 		loadGalleryTags(rows)
+		fillGalleryThumbs(rows)
 	}
 	return
 }
 
-// findGallery 查询单个相册并补充标签。
+// findGallery 查询单个相册并补充标签、缩略图地址。
 func findGallery(q *gorm.DB) (row Gallery, err error) {
 	if err = q.First(&row).Error; err != nil {
 		return
 	}
 	rows := []Gallery{row}
 	loadGalleryTags(rows)
+	fillGalleryThumbs(rows)
 	return rows[0], nil
 }
 

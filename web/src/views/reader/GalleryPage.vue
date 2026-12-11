@@ -81,7 +81,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
     <div v-if="images.length" class="gallery-thumbs">
       <button v-for="(img, i) in images" :key="i" type="button" class="gallery-thumb" @click="openAt(i)">
-        <img :src="img.url" alt="" loading="lazy" />
+        <img :src="img.thumbUrl || img.url" alt="" loading="lazy" />
       </button>
     </div>
 

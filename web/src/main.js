@@ -1,7 +1,5 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import ElementPlus from 'element-plus'
-import 'element-plus/dist/index.css'
 import router from './router'
 import i18n from './i18n'
 import App from './App.vue'
@@ -14,5 +12,14 @@ const app = createApp(App)
 app.use(createPinia())
 app.use(router)
 app.use(i18n)
-app.use(ElementPlus)
+
+// Element Plus 只有管理端用得到:进入 /admin 时才加载,
+// 读者端首屏因此少下 ~300KB 的 JS + CSS.
+router.beforeEach(async (to) => {
+  if (to.path.startsWith('/admin')) {
+    const { installAdminUi } = await import('./adminUi')
+    installAdminUi(app)
+  }
+})
+
 app.mount('#app')

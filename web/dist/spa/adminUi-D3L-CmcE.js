@@ -1,0 +1,1 @@
+import{e as l,b as n,z as a}from"./element-plus-82w9XsZd.js";import"./vue-vendor-CIf5skuh.js";import"./vendor-CyWwfAJy.js";let t=!1;function f(e){t||(t=!0,e.use(l))}function o(e){return e==="en"?n:a}export{o as elLocale,f as installAdminUi};
