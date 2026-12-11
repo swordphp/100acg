@@ -2,7 +2,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '@/api'
-import { uploadImage } from '@/utils/upload'
+import { uploadImage } from '@/utils/qiniu'
 import { fmtDate } from '@/utils/format'
 
 const rows = ref([])

@@ -153,15 +153,6 @@ func WriteWebConfig(f InstallForm) error {
             "usecdndomain": "0",
             "pathto":       "",
         },
-        "r2": map[string]interface{}{
-            "accountid":       "",
-            "endpoint":        "",
-            "accesskeyid":     "",
-            "secretaccesskey": "",
-            "bucket":          "",
-            "publicurlpre":    "",
-            "pathto":          "",
-        },
         "smtp": map[string]interface{}{
             "host":     "",
             "port":     "465",
@@ -236,22 +227,6 @@ func ConfigureStorage(conf map[string]string) {
     QiNiuUploader.useCdnDomain = conf["qiniuoss.usecdndomain"] == "1"
     QiNiuUploader.pathTo = conf["qiniuoss.pathto"]
     QiNiuUploader.domain = conf["fileviewurlpre"]
-
-    R2Uploader.Configure(conf["r2.accountid"], conf["r2.endpoint"], conf["r2.accesskeyid"],
-        conf["r2.secretaccesskey"], conf["r2.bucket"], conf["r2.publicurlpre"], conf["r2.pathto"])
-
-    StorageDriver = strings.ToLower(strings.TrimSpace(conf["storage.driver"]))
-    if StorageDriver == "" {
-        StorageDriver = "local"
-    }
-    switch StorageDriver {
-    case "qiniu":
-        storagePathTo = conf["qiniuoss.pathto"]
-    case "r2":
-        storagePathTo = conf["r2.pathto"]
-    default:
-        storagePathTo = ""
-    }
 }
 
 /**

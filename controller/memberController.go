@@ -88,12 +88,13 @@ func (ctrl MemberController) Tags(c *gin.Context) {
 	respOK(c, tags)
 }
 
-// AvatarPresets 预置动漫头像列表,图片存放在对象存储 avatars/anime/ 前缀下。
+// AvatarPresets 预置动漫头像列表,图片存放在七牛 avatars/anime/ 前缀下。
 func (ctrl MemberController) AvatarPresets(c *gin.Context) {
+	domain := lib.QiNiuUploader.Domain()
 	urls := make([]string, 0, len(lib.AnimeAvatarFiles))
-	if lib.StorageDriver == "qiniu" || lib.StorageDriver == "r2" {
+	if domain != "" {
 		for _, f := range lib.AnimeAvatarFiles {
-			urls = append(urls, lib.FileURL("avatars/anime/"+f))
+			urls = append(urls, domain+"avatars/anime/"+f)
 		}
 	}
 	respOK(c, gin.H{"urls": urls})

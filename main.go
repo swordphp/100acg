@@ -1,57 +1,26 @@
 package main
 
 import (
-    "flag"
-    "fmt"
     "log"
     "os"
-    "strings"
 
     "github.com/gin-gonic/gin"
     "happyblog/controller"
     lib "happyblog/library"
     "happyblog/middleware"
-    "happyblog/migration"
     "happyblog/router"
 )
 
 func main() {
     // 已安装则加载配置并完成运行期初始化(连库/存储/缓存)
-    var conf map[string]string
-    installed := lib.IsInstalled()
-    if installed {
-        var err error
-        conf, err = lib.LoadConfig()
+    if lib.IsInstalled() {
+        conf, err := lib.LoadConfig()
         if err != nil {
             log.Fatalf("加载配置失败: %v", err)
         }
         if err := controller.Bootstrap(conf); err != nil {
             log.Fatalf("初始化失败: %v", err)
         }
-    }
-
-    // 一次性迁移:把七牛对象复制到 R2,并改写数据库里的图片地址
-    if len(os.Args) > 1 && os.Args[1] == "migrate-r2" {
-        if !installed {
-            log.Fatal("尚未安装,无法迁移")
-        }
-        fs := flag.NewFlagSet("migrate-r2", flag.ExitOnError)
-        dryRun := fs.Bool("dry-run", false, "只列出对象,不写入 R2、不改数据库")
-        noSwitch := fs.Bool("no-switch", false, "迁移后不自动把 storage.driver 切换为 r2")
-        workers := fs.Int("workers", 4, "并发上传数")
-        _ = fs.Parse(os.Args[2:])
-
-        res, err := migration.MigrateToR2(conf, *dryRun, !*noSwitch, *workers)
-        if err != nil {
-            log.Fatalf("迁移失败: %v", err)
-        }
-        fmt.Printf("迁移完成: 列出=%d 复制=%d 跳过=%d 失败=%d 字节=%d 数据库行=%d\n",
-            res.Listed, res.Copied, res.Skipped, res.Failed, res.Bytes, res.DBRows)
-        if len(res.FailedKs) > 0 {
-            fmt.Println("失败对象: " + strings.Join(res.FailedKs, ", "))
-            os.Exit(1)
-        }
-        return
     }
 
     r := gin.Default()
