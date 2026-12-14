@@ -34,6 +34,36 @@ function toInputTime(iso) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
 }
 
+function shortDate(iso) {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return String(iso).slice(5, 16).replace('T', ' ')
+  const p = (n) => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+function addDays(iso, days) {
+  const d = new Date(iso)
+  d.setDate(d.getDate() + days)
+  return d.toISOString()
+}
+
+// 后台表格展示的关键日期节点,与后端未配置时的兜底规则保持一致。
+function keyDates(row) {
+  const signupStart = row.signupStart || row.createTime
+  const signupEnd = row.signupEnd || row.startTime
+  const list = [{ k: '报名', text: `${shortDate(signupStart)} ~ ${shortDate(signupEnd)}` }]
+  if (row.mode === 'simple') {
+    list.push({ k: '结束', text: shortDate(row.endTime || row.startTime) })
+  } else {
+    const submitEnd = row.submitEnd || addDays(signupEnd, 7)
+    const voteEnd = row.voteEnd || addDays(submitEnd, 7)
+    list.push({ k: '提交', text: '至 ' + shortDate(submitEnd) })
+    list.push({ k: '投票', text: '至 ' + shortDate(voteEnd) })
+  }
+  return list
+}
+
 function openCreate() {
   Object.assign(form, {
     id: 0, title: '', cover: '', summary: '', content: '', location: '',
@@ -132,8 +162,15 @@ onMounted(load)
   <el-table :data="rows" v-loading="loading" border stripe>
     <el-table-column prop="id" label="ID" width="70" />
     <el-table-column prop="title" label="标题" min-width="180" />
-    <el-table-column label="活动时间" width="180">
+    <el-table-column label="活动时间" width="150">
       <template #default="{ row }">{{ fmtDate(row.startTime, true) }}</template>
+    </el-table-column>
+    <el-table-column label="关键日期" min-width="210">
+      <template #default="{ row }">
+        <div v-for="d in keyDates(row)" :key="d.k" class="date-node">
+          <span class="date-key">{{ d.k }}</span><span>{{ d.text }}</span>
+        </div>
+      </template>
     </el-table-column>
     <el-table-column label="形式" width="110">
       <template #default="{ row }">
@@ -160,7 +197,7 @@ onMounted(load)
     </el-table-column>
   </el-table>
 
-  <el-dialog v-model="dialog" :title="form.id ? '编辑活动' : '新建活动'" width="680px">
+  <el-dialog v-model="dialog" :title="form.id ? '编辑活动' : '新建活动'" width="860px" top="4vh">
     <el-form label-width="90px">
       <el-form-item label="标题">
         <el-input v-model="form.title" placeholder="例如:十月番观影会" />
@@ -269,7 +306,12 @@ onMounted(load)
         <img v-if="form.cover" :src="form.cover" alt="" style="margin-top:10px;max-width:220px;border-radius:6px" />
       </el-form-item>
       <el-form-item label="正文">
-        <el-input v-model="form.content" type="textarea" :rows="6" placeholder="支持 Markdown,可写活动回顾、参与方式等" />
+        <el-input
+          v-model="form.content"
+          type="textarea"
+          :autosize="{ minRows: 12, maxRows: 30 }"
+          placeholder="支持 Markdown,可写活动回顾、参与方式等"
+        />
       </el-form-item>
     </el-form>
     <template #footer>
@@ -282,4 +324,6 @@ onMounted(load)
 <style scoped>
 .bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .page-title { margin: 0; font-size: 20px; }
+.date-node { display: flex; gap: 6px; font-size: 12px; line-height: 1.7; color: #606266; white-space: nowrap; }
+.date-key { flex: 0 0 28px; color: #909399; }
 </style>
