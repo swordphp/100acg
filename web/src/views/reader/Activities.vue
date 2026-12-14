@@ -101,6 +101,11 @@ const upcomingCols = computed(() => splitColumns(upcoming.value))
 const ongoingCols = computed(() => splitColumns(ongoing.value))
 const pastCols = computed(() => splitColumns(past.value))
 
+// 卡片只放正文预览,过长时截断并渐隐,完整内容进详情页
+function isLongContent(a) {
+  return (a.content || '').length > 200
+}
+
 function contentHtml(a) {
   if (!a.content) return ''
   // 活动正文按 Markdown 渲染(仅管理员可编辑)
@@ -180,7 +185,7 @@ onUnmounted(() => {
               <h3>{{ a.title }}</h3>
               <div v-if="a.location" class="timeline-meta">📍 {{ a.location }}</div>
               <p v-if="a.summary" class="timeline-summary">{{ a.summary }}</p>
-              <div v-if="a.content" class="timeline-content" v-html="contentHtml(a)"></div>
+              <div v-if="a.content" class="timeline-content" :class="{ clamped: isLongContent(a) }" v-html="contentHtml(a)"></div>
               <router-link class="btn small ghost timeline-more" :to="`/activity/${a.id}`" @click.stop>
                 {{ $t('reader.activities.more') }}
               </router-link>
@@ -236,7 +241,7 @@ onUnmounted(() => {
               <h3>{{ a.title }}</h3>
               <div v-if="a.location" class="timeline-meta">📍 {{ a.location }}</div>
               <p v-if="a.summary" class="timeline-summary">{{ a.summary }}</p>
-              <div v-if="a.content" class="timeline-content" v-html="contentHtml(a)"></div>
+              <div v-if="a.content" class="timeline-content" :class="{ clamped: isLongContent(a) }" v-html="contentHtml(a)"></div>
               <router-link class="btn small ghost timeline-more" :to="`/activity/${a.id}`" @click.stop>
                 {{ $t('reader.activities.more') }}
               </router-link>
@@ -292,7 +297,7 @@ onUnmounted(() => {
               <h3>{{ a.title }}</h3>
               <div v-if="a.location" class="timeline-meta">📍 {{ a.location }}</div>
               <p v-if="a.summary" class="timeline-summary">{{ a.summary }}</p>
-              <div v-if="a.content" class="timeline-content" v-html="contentHtml(a)"></div>
+              <div v-if="a.content" class="timeline-content" :class="{ clamped: isLongContent(a) }" v-html="contentHtml(a)"></div>
               <router-link class="btn small ghost timeline-more" :to="`/activity/${a.id}`" @click.stop>
                 {{ $t('reader.activities.more') }}
               </router-link>
