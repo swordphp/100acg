@@ -59,6 +59,7 @@ async function loadArticles() {
 
 onMounted(async () => {
   if (!auth.checked) await auth.fetchMe()
+  if (!auth.isLoggedIn()) return
   syncProfile()
   loadArticles()
   loadInvites()
@@ -299,6 +300,7 @@ async function copyInvite(code) {
           <span class="muted" v-if="profile.headImageUri">{{ $t('memberArea.set') }}</span>
         </div>
       </div>
+      <p class="avatar-hint muted">{{ $t('memberArea.avatarHint') }}</p>
     </div>
     <div class="field">
       <label>{{ $t('memberArea.nickname') }}</label>
@@ -470,6 +472,7 @@ async function copyInvite(code) {
 }
 .avatar-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .avatar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.avatar-hint { margin: 8px 0 0; font-size: 12px; line-height: 1.65; }
 .modal-mask {
   position: fixed; inset: 0; z-index: 1000; padding: 20px;
   background: rgba(5, 7, 12, 0.72);

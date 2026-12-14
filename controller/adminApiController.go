@@ -141,6 +141,9 @@ func (ctrl AdminApiController) ArticleRemove(c *gin.Context) {
 	}
 	//删除该文章下的评论
 	new(Comment).RemoveByArticle(articleId)
+	//删除该文章的互动记录
+	new(ArticleReaction).RemoveByArticle(articleId)
+	new(ArticleGift).RemoveByArticle(articleId)
 	//删除该文章关联的图集
 	new(Gallery).DeleteByArticle(articleId)
 	respOK(c, gin.H{"affectRows": rowAffect})

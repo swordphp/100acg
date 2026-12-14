@@ -232,6 +232,34 @@ CREATE TABLE `happyblog_tblActivityVote` (
   KEY `idx_vote_work` (`workId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='activity votes';
 
+/*Table structure for table `happyblog_tblArticleReaction` */
+
+CREATE TABLE `happyblog_tblArticleReaction` (
+  `id` int(10) NOT NULL AUTO_INCREMENT,
+  `articleId` int(10) NOT NULL,
+  `userId` int(10) NOT NULL,
+  `kind` varchar(8) NOT NULL COMMENT 'like | dislike',
+  `createTime` datetime DEFAULT NULL,
+  `updateTime` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_article_reaction` (`articleId`,`userId`),
+  KEY `idx_reaction_article` (`articleId`),
+  KEY `idx_reaction_user` (`userId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='article likes / dislikes';
+
+/*Table structure for table `happyblog_tblArticleGift` */
+
+CREATE TABLE `happyblog_tblArticleGift` (
+  `id` int(10) NOT NULL AUTO_INCREMENT,
+  `articleId` int(10) NOT NULL,
+  `userId` int(10) NOT NULL,
+  `giftType` varchar(16) NOT NULL COMMENT 'flower | cake | beer | star | heart | crown',
+  `createTime` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_gift_article` (`articleId`),
+  KEY `idx_gift_user` (`userId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='article gifts';
+
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;

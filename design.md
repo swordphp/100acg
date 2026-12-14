@@ -139,6 +139,8 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 | GalleryImage | `happyblog_tblGalleryImage` | 相册图片:`galleryId`、`url`、`sort` |
 | GalleryTag | `happyblog_tblGalleryTag` | 相册 ↔ 标签 关联 |
 | Comment | `happyblog_tblComment` | 文章评论 |
+| ArticleReaction | `happyblog_tblArticleReaction` | 文章点赞 / 点踩,每人每篇一条,`like` / `dislike` 互斥 |
+| ArticleGift | `happyblog_tblArticleGift` | 文章礼物,每送一次一条,记录礼物品类 |
 | Activity | `happyblog_tblActivity` | 活动:报名 / 提交 / 投票截止时间、Markdown 正文 |
 | ActivitySignup | `happyblog_tblActivitySignup` | 活动报名,每人每活动一条 |
 | ActivityWork | `happyblog_tblActivityWork` | 活动作品,每人每活动一件,含封面、链接、介绍 |
@@ -169,6 +171,13 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 - 关联文章的相册**不单独选标签**:文章保存时把文章标签同步给相册;清空文章标签也会清空相册标签。
 - 独立相册在成员「美图(可能)们」或后台相册页从同一标签列表中选择。
 
+### 6.3 文章互动
+
+- 点赞 / 点踩需要登录,每人每篇只保留一条,互斥且可取消;文章详情返回**点赞人**名单,
+  点踩只返回数量,永不返回点踩的人。
+- 礼物需要登录,免费、可重复赠送;每送一次写一条记录,右侧操作条累计实际份数,
+  底部按人汇总礼物品类(如 🌸×3)。删除文章时互动记录一并清理。
+
 ---
 
 ## 7. 接口设计
@@ -187,7 +196,7 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 | --- | --- | --- |
 | GET | `/api/feed/:page` | 首页混合流:文章与相册按更新时间混排,每页 10 条 |
 | GET | `/api/article/list/:page` | 文章分页 |
-| GET | `/api/article/info/:id` | 文章详情(含标签、专辑、本文相册) |
+| GET | `/api/article/info/:id` | 文章详情(含标签、专辑、本文相册、互动计数与名单) |
 | GET | `/api/tags` / `/api/tag/:id/articles` | 标签与标签下文章 |
 | GET | `/api/albums/:page` / `/api/album/:id` | 专辑(文章合集) |
 | GET | `/api/galleries` / `/api/gallery/:id` | 相册列表 / 详情(含图片、标签) |
@@ -209,6 +218,9 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 | GET | `/api/member/avatar-presets` | 预置头像列表(七牛 `avatars/anime/` 前缀) |
 | GET/POST | `/api/member/galleries`、`/gallery/:id`、`/gallery/save`、`/gallery/remove` | 成员相册(美图(可能)们) |
 | POST | `/api/member/article/save`、`remove` | 我的文章 |
+| POST | `/api/member/article/react` | 点赞 / 点踩 / 取消,返回最新互动数据 |
+| POST | `/api/member/article/gift` | 赠送礼物,返回最新互动数据 |
+| POST | `/api/member/upload` | 成员图片上传兜底(七牛直传失败时) |
 | GET | `/api/member/invites`、`POST /invite/generate` | 邀请码 |
 | GET | `/api/upload/token` | 七牛直传票据(成员可用) |
 | POST | `/api/activity/signup` 等 | 报名、作品、投票 |

@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter, useRoute } from 'vue-router'
 import { marked } from 'marked'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
@@ -11,6 +12,8 @@ const props = defineProps({ id: { type: [String, Number], required: true } })
 
 const { t } = useI18n()
 const auth = useAuthStore()
+const router = useRouter()
+const route = useRoute()
 const article = ref(null)
 const tags = ref([])
 const album = ref(null)
@@ -20,6 +23,74 @@ const commentText = ref('')
 const sending = ref(false)
 const loading = ref(true)
 const notFound = ref(false)
+
+// 文章互动:点赞 / 点踩 / 礼物。计数与名单由文章详情接口一并返回。
+const reactions = ref(null)
+const reacting = ref(false)
+const gifting = ref(false)
+const giftOpen = ref(false)
+
+const GIFTS = [
+  { type: 'flower', emoji: '🌸', labelKey: 'reader.article.giftFlower' },
+  { type: 'cake', emoji: '🍰', labelKey: 'reader.article.giftCake' },
+  { type: 'beer', emoji: '🍺', labelKey: 'reader.article.giftBeer' },
+  { type: 'star', emoji: '⭐', labelKey: 'reader.article.giftStar' },
+  { type: 'heart', emoji: '💖', labelKey: 'reader.article.giftHeart' },
+  { type: 'crown', emoji: '👑', labelKey: 'reader.article.giftCrown' },
+]
+const giftEmoji = Object.fromEntries(GIFTS.map((g) => [g.type, g.emoji]))
+
+function goLogin() {
+  router.push({ name: 'login', query: { redirect: route.fullPath } })
+}
+
+function giftSummary(u) {
+  return (u.gifts || []).map((g) => `${giftEmoji[g.type] || '🎁'}×${g.count}`).join(' ')
+}
+
+async function react(kind) {
+  if (!auth.isLoggedIn()) {
+    goLogin()
+    return
+  }
+  if (reacting.value || !reactions.value) return
+  const next = reactions.value.myReaction === kind ? '' : kind
+  reacting.value = true
+  try {
+    reactions.value = await api.articleReact(Number(props.id), next)
+  } catch (e) {
+    if (e.errNo === 401) {
+      auth.user = null
+      goLogin()
+      return
+    }
+    alert(e.message || t('reader.article.reactFailed'))
+  } finally {
+    reacting.value = false
+  }
+}
+
+async function sendGift(type) {
+  if (!auth.isLoggedIn()) {
+    goLogin()
+    return
+  }
+  if (gifting.value || !reactions.value) return
+  gifting.value = true
+  try {
+    reactions.value = await api.articleGift(Number(props.id), type)
+    giftOpen.value = false
+  } catch (e) {
+    if (e.errNo === 401) {
+      auth.user = null
+      goLogin()
+      return
+    }
+    alert(e.message || t('reader.article.giftFailed'))
+  } finally {
+    gifting.value = false
+  }
+}
 
 const contentHtml = computed(() => {
   if (!article.value) return ''
@@ -43,12 +114,14 @@ async function loadComments(id) {
 async function load(id) {
   loading.value = true
   notFound.value = false
+  giftOpen.value = false
   try {
     const data = await api.pubArticleInfo(id)
     article.value = data.articleInfo
     tags.value = data.tags || []
     album.value = data.album && data.album.id ? data.album : null
     galleries.value = data.galleries || []
+    reactions.value = data.reactions || null
     if (article.value && article.value.title) document.title = article.value.title
     await loadComments(id)
   } catch (e) {
@@ -97,6 +170,7 @@ onMounted(() => {
   <div v-else-if="notFound" class="empty">{{ $t('reader.notFoundArticle') }}</div>
 
   <template v-else>
+    <div class="article-shell">
     <article class="article">
       <h1 class="article-title">{{ article.title }}</h1>
       <div class="post-meta">
@@ -111,6 +185,96 @@ onMounted(() => {
       <hr />
       <div class="article-content" v-html="contentHtml"></div>
     </article>
+
+    <aside v-if="reactions" class="reaction-rail">
+      <button
+        type="button"
+        class="reaction-btn"
+        :class="{ on: reactions.myReaction === 'like' }"
+        :disabled="reacting"
+        :title="$t('reader.article.like')"
+        @click="react('like')"
+      >
+        <span class="reaction-ico">👍</span>
+        <span class="reaction-num">{{ reactions.likeCount }}</span>
+      </button>
+      <button
+        type="button"
+        class="reaction-btn"
+        :class="{ on: reactions.myReaction === 'dislike' }"
+        :disabled="reacting"
+        :title="$t('reader.article.dislike')"
+        @click="react('dislike')"
+      >
+        <span class="reaction-ico">👎</span>
+        <span class="reaction-num">{{ reactions.dislikeCount }}</span>
+      </button>
+      <div class="gift-wrap">
+        <button
+          type="button"
+          class="reaction-btn"
+          :class="{ on: giftOpen }"
+          :disabled="gifting"
+          :title="$t('reader.article.gift')"
+          @click="giftOpen = !giftOpen"
+        >
+          <span class="reaction-ico">🎁</span>
+          <span class="reaction-num">{{ reactions.giftCount }}</span>
+        </button>
+        <div v-if="giftOpen" class="gift-pop">
+          <p class="gift-pop-title">{{ $t('reader.article.giftPick') }}</p>
+          <div class="gift-options">
+            <button
+              v-for="g in GIFTS"
+              :key="g.type"
+              type="button"
+              class="gift-option"
+              :disabled="gifting"
+              @click="sendGift(g.type)"
+            >
+              <span class="gift-emoji">{{ g.emoji }}</span>
+              <span class="gift-name">{{ $t(g.labelKey) }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+    </div>
+
+    <section v-if="reactions && (reactions.likeCount || reactions.giftCount)" class="article-interactions">
+      <h3>{{ $t('reader.article.interactions') }}</h3>
+      <div v-if="reactions.likers.length" class="interaction-block">
+        <div class="interaction-label">👍 {{ $t('reader.article.likers', { n: reactions.likeCount }) }}</div>
+        <div class="interaction-people">
+          <div v-for="u in reactions.likers" :key="'like-' + u.id" class="interaction-person">
+            <span class="ip-avatar">
+              <img v-if="u.headImageUri" :src="u.headImageUri" alt="" />
+              <span v-else>{{ (u.nickName || '?').slice(0, 1) }}</span>
+            </span>
+            <span class="ip-name">{{ u.nickName }}</span>
+          </div>
+          <span v-if="reactions.likeCount > reactions.likers.length" class="interaction-more">
+            {{ $t('reader.article.morePeople', { n: reactions.likeCount - reactions.likers.length }) }}
+          </span>
+        </div>
+      </div>
+      <div v-if="reactions.gifters.length" class="interaction-block">
+        <div class="interaction-label">🎁 {{ $t('reader.article.giftsReceived', { n: reactions.giftCount }) }}</div>
+        <div class="interaction-people">
+          <div v-for="u in reactions.gifters" :key="'gift-' + u.id" class="interaction-person">
+            <span class="ip-avatar">
+              <img v-if="u.headImageUri" :src="u.headImageUri" alt="" />
+              <span v-else>{{ (u.nickName || '?').slice(0, 1) }}</span>
+            </span>
+            <span class="ip-name">{{ u.nickName }}</span>
+            <span class="ip-gift">{{ giftSummary(u) }}</span>
+          </div>
+          <span v-if="reactions.gifterTotal > reactions.gifters.length" class="interaction-more">
+            {{ $t('reader.article.morePeople', { n: reactions.gifterTotal - reactions.gifters.length }) }}
+          </span>
+        </div>
+      </div>
+    </section>
 
     <section v-if="galleries.length" class="article-galleries">
       <div class="section-head">
@@ -170,5 +334,144 @@ onMounted(() => {
   gap: 24px;
   justify-items: center;
   margin-top: 14px;
+}
+
+/* ===== 文章互动操作条(桌面端贴在文章卡片右侧,垂直居中) ===== */
+.article-shell { position: relative; }
+.reaction-rail {
+  position: absolute;
+  left: calc(100% + 16px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 10;
+}
+.reaction-btn {
+  width: 56px;
+  padding: 10px 0 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-family: inherit;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--fg-soft);
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(10px);
+  transition: border-color .15s ease, color .15s ease, transform .15s ease;
+}
+.reaction-btn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-2px); }
+.reaction-btn.on { border-color: var(--accent); color: var(--accent); background: rgba(255, 46, 136, .14); }
+.reaction-btn[disabled] { opacity: .6; cursor: default; }
+.reaction-ico { font-size: 20px; line-height: 1.1; }
+.reaction-num { font-size: 12px; font-weight: 700; }
+.gift-wrap { position: relative; }
+.gift-pop {
+  position: absolute;
+  right: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 252px;
+  padding: 14px;
+  background: var(--card-solid);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-hover);
+  z-index: 30;
+}
+.gift-pop-title { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+.gift-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.gift-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  font-family: inherit;
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+  color: var(--fg-soft);
+  cursor: pointer;
+  transition: border-color .15s ease, transform .15s ease;
+}
+.gift-option:hover { border-color: var(--accent); transform: translateY(-2px); }
+.gift-option[disabled] { opacity: .6; cursor: default; }
+.gift-emoji { font-size: 22px; line-height: 1.2; }
+.gift-name { font-size: 12px; }
+
+/* ===== 底部互动名单(只展示点赞的人与送礼的人) ===== */
+.article-interactions {
+  margin-top: 26px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px 30px;
+  box-shadow: var(--shadow);
+}
+.article-interactions h3 { margin: 0 0 16px; font-size: 18px; }
+.interaction-block + .interaction-block { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.interaction-label { font-size: 14px; color: var(--fg-soft); margin-bottom: 10px; }
+.interaction-people { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.interaction-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  background: rgba(130, 130, 200, .12);
+  font-size: 13px;
+  color: var(--fg-soft);
+}
+.ip-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.ip-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.ip-gift { color: var(--accent); }
+.interaction-more { align-self: center; font-size: 13px; color: var(--muted); }
+
+@media (max-width: 1180px) {
+  .reaction-rail {
+    position: static;
+    transform: none;
+    width: auto;
+    flex-direction: row;
+    justify-content: center;
+    margin-top: 12px;
+  }
+  .reaction-btn {
+    width: auto;
+    flex-direction: row;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 999px;
+  }
+  .gift-pop {
+    right: auto;
+    left: 50%;
+    top: auto;
+    bottom: calc(100% + 10px);
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 640px) {
+  .article-interactions { padding: 20px 18px; }
 }
 </style>

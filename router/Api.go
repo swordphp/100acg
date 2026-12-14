@@ -89,6 +89,13 @@ func ApiRouter(router *gin.Engine) {
 			member.POST("/comment/add", controller.CMember.AddComment)
 			member.POST("/comment/remove", controller.CMember.RemoveComment)
 
+			//文章互动:点赞 / 点踩 / 送礼物
+			member.POST("/article/react", controller.CMember.ArticleReact)
+			member.POST("/article/gift", controller.CMember.ArticleGift)
+
+			//成员上传兜底(七牛直传失败时使用)
+			member.POST("/upload", controller.CMember.UploadImage)
+
 			//活动参与:报名 / 作品 / 投票
 			member.GET("/activity/:id", controller.CMember.ActivityState)
 			member.POST("/activity/signup", controller.CMember.ActivitySignup)

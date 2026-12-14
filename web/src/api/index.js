@@ -3,6 +3,23 @@ import axios from 'axios'
 // 同源部署:SPA 与接口同一个 host,cookie 会话自动带上。
 const http = axios.create({ baseURL: '/', withCredentials: true, timeout: 20000 })
 
+// 后端鉴权失败返回 HTTP 401。把 errNo / errMsg 透传到错误对象,
+// 并广播登录失效事件,由 main.js 统一跳转登录页(避免页面直接暴露 401)。
+http.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    const body = err.response && err.response.data
+    if (body && typeof body === 'object' && 'errNo' in body) {
+      err.errNo = body.errNo
+      err.message = body.errMsg || err.message
+    }
+    if (err.errNo === 401) {
+      window.dispatchEvent(new CustomEvent('app:auth-expired'))
+    }
+    return Promise.reject(err)
+  }
+)
+
 // 把表单对象编码成 application/x-www-form-urlencoded(后端用 PostForm 读取)
 function form(obj) {
   const p = new URLSearchParams()
@@ -74,6 +91,10 @@ export const api = {
   addComment: (articleId, content) => call(http.post('/api/member/comment/add', form({ articleId, content }))),
   removeComment: (id) => call(http.post('/api/member/comment/remove', form({ id }))),
 
+  // ---- 成员:文章互动 ----
+  articleReact: (articleId, kind) => call(http.post('/api/member/article/react', form({ articleId, kind }))),
+  articleGift: (articleId, giftType) => call(http.post('/api/member/article/gift', form({ articleId, giftType }))),
+
   // ---- 成员:活动报名 / 作品 / 投票 ----
   memberActivityState: (id) => call(http.get(`/api/member/activity/${id}`)),
   activitySignup: (activityId) => call(http.post('/api/member/activity/signup', form({ activityId }))),
@@ -137,7 +158,8 @@ export const api = {
     const fd = new FormData()
     fd.append('file', file)
     fd.append('filename', filename || file.name)
-    const data = await call(http.post('/admin/api/upload', fd))
+    // 走成员上传接口:登录成员即可,避免普通成员在后台接口上拿到 401/403
+    const data = await call(http.post('/api/member/upload', fd))
     return data.viewUrl
   },
 }

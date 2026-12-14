@@ -24,10 +24,11 @@ func currentArticleViewer(c *gin.Context) ArticleViewer {
 }
 
 type ResArticle struct {
-	ArticleInfo Article   `json:"articleInfo"`
-	Tags        []Tags    `json:"tags"`
-	Album       *Album    `json:"album"`
-	Galleries   []Gallery `json:"galleries"`
+	ArticleInfo Article              `json:"articleInfo"`
+	Tags        []Tags               `json:"tags"`
+	Album       *Album               `json:"album"`
+	Galleries   []Gallery            `json:"galleries"`
+	Reactions   ArticleReactionsView `json:"reactions"`
 }
 
 /**
@@ -35,8 +36,9 @@ type ResArticle struct {
  */
 func (api ArticleApi) ArticleInfo(c *gin.Context) {
 	articleId, _ := strconv.Atoi(c.Param("id"))
+	viewer := currentArticleViewer(c)
 	//公开接口只返回已发布且对当前读者可见的文章,草稿/私密内容不可见
-	articleInfo, err := new(Article).GetPublishedArticleInfo(currentArticleViewer(c), articleId)
+	articleInfo, err := new(Article).GetPublishedArticleInfo(viewer, articleId)
 	if err != nil || articleInfo.Id == 0 {
 		respFail(c, errCodeNotFound, "article not found")
 		return
@@ -44,7 +46,8 @@ func (api ArticleApi) ArticleInfo(c *gin.Context) {
 	resp := ResArticle{ArticleInfo: scrubArticleAuthor(articleInfo)}
 	resp.Tags = api.getTagsByArticleId([]int{articleId})
 	resp.Album, _ = api.getAlbumInfoByArticleId(articleId)
-	resp.Galleries, _ = new(Gallery).GetGalleriesByArticleForViewer(currentArticleViewer(c), articleId)
+	resp.Galleries, _ = new(Gallery).GetGalleriesByArticleForViewer(viewer, articleId)
+	resp.Reactions = buildArticleReactions(articleId, viewer.UserId)
 	respOK(c, resp)
 }
 

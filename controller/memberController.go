@@ -78,6 +78,8 @@ func (ctrl MemberController) RemoveArticle(c *gin.Context) {
 		new(Album).UpdateAlbumArticleTotal(albumId, -1)
 	}
 	new(Comment).RemoveByArticle(id)
+	new(ArticleReaction).RemoveByArticle(id)
+	new(ArticleGift).RemoveByArticle(id)
 	new(Gallery).DeleteByArticle(id)
 	respOK(c, gin.H{"ok": true})
 }
@@ -98,6 +100,12 @@ func (ctrl MemberController) AvatarPresets(c *gin.Context) {
 		}
 	}
 	respOK(c, gin.H{"urls": urls})
+}
+
+// UploadImage 成员上传图片:复用管理端上传逻辑,但只要求登录(不要求管理员),
+// 作为浏览器直传七牛失败时的兜底,避免普通成员拿到 401/403。
+func (ctrl MemberController) UploadImage(c *gin.Context) {
+	CAdminApi.Upload(c)
 }
 
 // Invites 当前成员自己生成的邀请码与今日剩余额度
