@@ -151,6 +151,7 @@ func (PublicApi) AlbumInfo(c *gin.Context) {
 
 /**
  * Activities 返回全部活动(读者端按活动时间拆分为预告/回顾)。
+ * 每条附带当前阶段与阶段时间,供列表展示日期和进度。
  */
 func (PublicApi) Activities(c *gin.Context) {
 	rows, err := new(Activity).GetActivities()
@@ -158,7 +159,7 @@ func (PublicApi) Activities(c *gin.Context) {
 		respFail(c, errCodeServer, "get activities error")
 		return
 	}
-	respOK(c, rows)
+	respOK(c, buildActivityList(rows, time.Now()))
 }
 
 /**
@@ -176,14 +177,20 @@ func (PublicApi) ActivityInfo(c *gin.Context) {
 		respFail(c, errCodeNotFound, "活动不存在")
 		return
 	}
-	works, err := buildActivityWorks(id)
-	if err != nil {
-		respFail(c, errCodeServer, "加载作品失败")
-		return
+	now := time.Now()
+	phase := activityPhase(activity, now)
+	works := make([]activityWorkView, 0)
+	var voteTotal int64
+	if !activity.IsSimple() {
+		works, err = buildActivityWorks(id)
+		if err != nil {
+			respFail(c, errCodeServer, "加载作品失败")
+			return
+		}
+		voteTotal = new(ActivityVote).CountByActivity(id)
 	}
-	phase := activityPhase(activity, time.Now())
 	winnerWorkId := 0
-	if phase == "ended" && len(works) > 0 && works[0].Votes > 0 {
+	if !activity.IsSimple() && phase == "ended" && len(works) > 0 && works[0].Votes > 0 {
 		winnerWorkId = works[0].Id
 	}
 	respOK(c, gin.H{
@@ -193,9 +200,13 @@ func (PublicApi) ActivityInfo(c *gin.Context) {
 			"submitEnd": activity.SubmitDeadline(),
 			"voteEnd":   activity.VoteDeadline(),
 		},
+		"mode":         activity.NormalizedMode(),
+		"stages":       buildActivityStages(activity),
+		"signupStart":  activity.SignupStartTime(),
+		"activityEnd":  activity.ActivityEnd(),
 		"phase":        phase,
 		"signupCount":  new(ActivitySignup).CountByActivity(id),
-		"voteTotal":    new(ActivityVote).CountByActivity(id),
+		"voteTotal":    voteTotal,
 		"works":        works,
 		"winnerWorkId": winnerWorkId,
 	})

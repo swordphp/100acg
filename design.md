@@ -141,7 +141,7 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 | Comment | `happyblog_tblComment` | 文章评论 |
 | ArticleReaction | `happyblog_tblArticleReaction` | 文章点赞 / 点踩,每人每篇一条,`like` / `dislike` 互斥 |
 | ArticleGift | `happyblog_tblArticleGift` | 文章礼物,每送一次一条,记录礼物品类 |
-| Activity | `happyblog_tblActivity` | 活动:报名 / 提交 / 投票截止时间、Markdown 正文 |
+| Activity | `happyblog_tblActivity` | 活动:`mode`(work 作品征集 / simple 仅报名)、报名开始/截止、提交/投票截止、开始/结束时间、Markdown 正文 |
 | ActivitySignup | `happyblog_tblActivitySignup` | 活动报名,每人每活动一条 |
 | ActivityWork | `happyblog_tblActivityWork` | 活动作品,每人每活动一件,含封面、链接、介绍 |
 | ActivityVote | `happyblog_tblActivityVote` | 每人每活动一票,可改投,不能投自己 |
@@ -305,12 +305,25 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 
 ## 10. 活动:报名、作品、投票
 
-1. **报名期**:登录成员报名,提交截止前且未交作品可以取消。
-2. **提交期**:每人每活动一件作品(标题、封面、链接、介绍),提交后可修改,拿到票或截止后锁定。
-3. **投票期**:每人每活动一票,可改投,不能投自己;票数最高者标记为「票选第一」。
+活动分两种形式,由 `mode` 区分:
+
+- `work`(作品征集):报名期 → 征集期 → 投票期。
+- `simple`(仅报名参与):报名期 → 活动开始/结束,适用于户外活动、观影会等,不启用作品与投票。
+
+1. **报名期**:登录成员报名,提交截止前且未交作品(或仅报名活动在报名截止前)可以取消。
+2. **提交期**(仅 work):每人每活动一件作品(标题、封面、链接、介绍),提交后可修改,拿到票或截止后锁定。
+3. **投票期**(仅 work):每人每活动一票,可改投,不能投自己;票数最高者标记为「票选第一」。
 4. 每件作品有独立落地页 `/activity-work/:id`,便于分享。
 
-状态由三个截止时间推导,不额外存状态机字段。
+时间字段:`signupStart`(留空取创建时间)、`signupEnd`(留空取活动开始)、`submitEnd`/`voteEnd`
+(仅 work,按 7 天兜底)、`startTime`、`endTime`(simple 的活动结束,留空等于开始)。
+
+状态由时间推导,不额外存状态机字段:
+`upcoming`(报名未开始) / `signup` / `submit` / `vote` / `waiting`(报名结束待开始,simple) /
+`ongoing`(进行中,simple) / `ended`。
+
+读者端活动和详情接口附带 `phase` 与 `stages`(每段的起止时间),前端据此渲染阶段进度条;
+活动详情页同时突出展示活动开始日期与地点,simple 活动额外展示结束时间。
 
 ---
 

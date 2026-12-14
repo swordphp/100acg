@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { marked } from 'marked'
@@ -12,7 +12,7 @@ const props = defineProps({ id: { type: [String, Number], required: true } })
 
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const auth = useAuthStore()
 
 const detail = ref(null)
@@ -23,6 +23,8 @@ const busy = ref('')
 const uploading = ref(false)
 const notice = ref('')
 const form = reactive({ title: '', cover: '', link: '', content: '' })
+const nowTs = ref(Date.now())
+let clock = null
 
 const activity = computed(() => (detail.value && detail.value.activity) || null)
 const works = computed(() => (detail.value && detail.value.works) || [])
@@ -35,15 +37,70 @@ const winnerId = computed(() => (detail.value && detail.value.winnerWorkId) || 0
 const loginLink = computed(() => ({ name: 'login', query: { redirect: route.fullPath } }))
 
 const contentHtml = computed(() => (activity.value ? marked.parse(activity.value.content || '') : ''))
+const isSimple = computed(() => {
+  if (detail.value && detail.value.mode) return detail.value.mode === 'simple'
+  return !!activity.value && activity.value.mode === 'simple'
+})
+const stages = computed(() => (detail.value && detail.value.stages) || [])
+const activityEnd = computed(
+  () => (detail.value && detail.value.activityEnd) || (activity.value && activity.value.startTime) || ''
+)
+const startInfo = computed(() => {
+  if (!activity.value || !activity.value.startTime) return null
+  const d = new Date(activity.value.startTime)
+  if (isNaN(d.getTime())) return null
+  const p = (n) => String(n).padStart(2, '0')
+  return {
+    day: p(d.getDate()),
+    ym: `${d.getFullYear()}.${p(d.getMonth() + 1)}`,
+    weekday: d.toLocaleDateString(locale.value === 'zh' ? 'zh-CN' : 'en-US', { weekday: 'long' }),
+  }
+})
+const signupState = computed(() => {
+  const s = stages.value.find((x) => x.key === 'signup')
+  if (!s) return 'closed'
+  const n = nowTs.value
+  if (n < new Date(s.start).getTime()) return 'upcoming'
+  if (n > new Date(s.end).getTime()) return 'closed'
+  return 'open'
+})
 const phaseLabel = computed(() => {
   const map = {
+    upcoming: 'reader.activity.phaseUpcoming',
     signup: 'reader.activity.phaseSignup',
     submit: 'reader.activity.phaseSubmit',
     vote: 'reader.activity.phaseVote',
+    waiting: 'reader.activity.phaseWaiting',
+    ongoing: 'reader.activity.phaseOngoing',
     ended: 'reader.activity.phaseEnded',
   }
   return map[phase.value] ? t(map[phase.value]) : ''
 })
+
+const STAGE_KEYS = { signup: 'stageSignup', submit: 'stageSubmit', vote: 'stageVote', event: 'stageEvent' }
+
+function stageLabel(key) {
+  return t('reader.activity.' + (STAGE_KEYS[key] || 'stageSignup'))
+}
+
+function stageState(s) {
+  const n = nowTs.value
+  const start = new Date(s.start).getTime()
+  const end = new Date(s.end).getTime()
+  if (n < start) return 'pending'
+  if (n <= end) return 'active'
+  return 'done'
+}
+
+function stageFill(s) {
+  const n = nowTs.value
+  const start = new Date(s.start).getTime()
+  const end = new Date(s.end).getTime()
+  if (n <= start) return 0
+  if (end <= start) return n >= end ? 100 : 0
+  if (n >= end) return 100
+  return Math.round(((n - start) / (end - start)) * 100)
+}
 
 function isOwn(w) {
   return !!(auth.user && w.author && w.author.id === auth.user.id)
@@ -82,6 +139,7 @@ async function load() {
   notFound.value = false
   try {
     detail.value = await api.pubActivity(Number(props.id))
+    nowTs.value = Date.now()
     if (activity.value && activity.value.title) document.title = activity.value.title
   } catch (e) {
     notFound.value = true
@@ -207,6 +265,11 @@ async function onCover(ev) {
 onMounted(async () => {
   if (!auth.checked) await auth.fetchMe()
   await load()
+  clock = setInterval(() => { nowTs.value = Date.now() }, 30000)
+})
+
+onUnmounted(() => {
+  if (clock) clearInterval(clock)
 })
 </script>
 
@@ -220,22 +283,50 @@ onMounted(async () => {
     <article class="article activity-detail">
       <div class="activity-head">
         <span class="phase-pill" :class="`phase-${phase}`">{{ phaseLabel }}</span>
-        <span class="muted">{{ fmtDate(activity.startTime, true) }}</span>
+        <span class="mode-tag">{{ isSimple ? $t('reader.activity.modeSimple') : $t('reader.activity.modeWork') }}</span>
       </div>
       <h1 class="article-title">{{ activity.title }}</h1>
       <p v-if="activity.summary" class="muted">{{ activity.summary }}</p>
+
+      <div v-if="startInfo" class="activity-when">
+        <div class="when-cal">
+          <span class="when-day">{{ startInfo.day }}</span>
+          <span class="when-year">{{ startInfo.ym }}</span>
+        </div>
+        <div class="when-info">
+          <div class="when-line">
+            <span class="when-label">{{ $t('reader.activity.whenLabel') }}</span>
+            <b>{{ fmtDate(activity.startTime, true) }} · {{ startInfo.weekday }}</b>
+          </div>
+          <div v-if="isSimple" class="when-line">
+            <span class="when-label">{{ $t('reader.activity.whenEnd') }}</span>
+            <b>{{ fmtDate(activityEnd, true) }}</b>
+          </div>
+          <div v-if="activity.location" class="when-line">
+            <span class="when-label">{{ $t('reader.activity.location') }}</span>
+            <b>{{ activity.location }}</b>
+          </div>
+        </div>
+      </div>
+
+      <div
+        v-if="stages.length"
+        class="phase-flow"
+        :style="{ gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))` }"
+      >
+        <div v-for="s in stages" :key="s.key" class="phase-step" :class="stageState(s)">
+          <div class="phase-track"><span class="phase-fill" :style="{ width: stageFill(s) + '%' }"></span></div>
+          <div class="phase-step-name">{{ stageLabel(s.key) }}</div>
+          <div class="phase-step-dates">{{ fmtDate(s.start, true) }}<br />→ {{ fmtDate(s.end, true) }}</div>
+        </div>
+      </div>
+
       <div v-if="activity.cover" class="activity-cover">
         <img :src="activity.cover" :alt="activity.title" />
       </div>
       <div class="meta-row">
-        <span v-if="activity.location">📍 {{ activity.location }}</span>
         <span>{{ $t('reader.activity.signupCount', { n: detail.signupCount }) }}</span>
-        <span>{{ $t('reader.activity.workCount', { n: works.length }) }}</span>
-      </div>
-      <div class="deadline-row">
-        <span>{{ $t('reader.activity.signupEnd') }}: {{ fmtDate(deadlines.signupEnd, true) }}</span>
-        <span>{{ $t('reader.activity.submitEnd') }}: {{ fmtDate(deadlines.submitEnd, true) }}</span>
-        <span>{{ $t('reader.activity.voteEnd') }}: {{ fmtDate(deadlines.voteEnd, true) }}</span>
+        <span v-if="!isSimple">{{ $t('reader.activity.workCount', { n: works.length }) }}</span>
       </div>
       <hr />
       <div class="article-content" v-html="contentHtml"></div>
@@ -243,11 +334,8 @@ onMounted(async () => {
 
     <section class="activity-panel">
       <h2>{{ $t('reader.activity.signupTitle') }}</h2>
-      <p class="muted panel-hint">{{ $t('reader.activity.signupHint') }}</p>
-      <template v-if="!auth.isLoggedIn()">
-        <router-link class="btn primary" :to="loginLink">{{ $t('reader.activity.loginToSignup') }}</router-link>
-      </template>
-      <template v-else-if="signedUp">
+      <p class="muted panel-hint">{{ isSimple ? $t('reader.activity.signupHintSimple') : $t('reader.activity.signupHint') }}</p>
+      <template v-if="signedUp">
         <div class="inline-actions">
           <span class="status-badge">{{ $t('reader.activity.signupDone') }}</span>
           <button
@@ -260,6 +348,11 @@ onMounted(async () => {
           </button>
         </div>
       </template>
+      <p v-else-if="signupState === 'upcoming'" class="muted">{{ $t('reader.activity.signupUpcoming') }}</p>
+      <p v-else-if="signupState === 'closed'" class="muted">{{ $t('reader.activity.signupClosed') }}</p>
+      <template v-else-if="!auth.isLoggedIn()">
+        <router-link class="btn primary" :to="loginLink">{{ $t('reader.activity.loginToSignup') }}</router-link>
+      </template>
       <template v-else-if="state && state.canSignup">
         <button class="btn primary" :disabled="busy === 'signup'" @click="signup">
           {{ $t('reader.activity.signup') }}
@@ -269,7 +362,7 @@ onMounted(async () => {
       <p v-if="notice" class="notice">{{ notice }}</p>
     </section>
 
-    <section class="activity-panel">
+    <section v-if="!isSimple" class="activity-panel">
       <h2>{{ $t('reader.activity.worksTitle') }}</h2>
       <p v-if="!works.length" class="muted panel-hint">
         {{ signedUp ? $t('reader.activity.worksEmptySignedUp') : $t('reader.activity.worksEmpty') }}
@@ -324,7 +417,7 @@ onMounted(async () => {
       <p v-if="phase === 'vote'" class="muted panel-hint">{{ $t('reader.activity.voteHint') }}</p>
     </section>
 
-    <section v-if="auth.isLoggedIn() && (signedUp || (state && state.canSignup))" class="activity-panel">
+    <section v-if="!isSimple && auth.isLoggedIn() && (signedUp || (state && state.canSignup))" class="activity-panel">
       <template v-if="signedUp">
         <h2>{{ myWork ? $t('reader.activity.submitEditTitle') : $t('reader.activity.submitTitle') }}</h2>
         <p class="muted panel-hint">{{ $t('reader.activity.submitHint') }}</p>
@@ -390,24 +483,53 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.activity-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.activity-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .phase-pill {
   display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .04em;
   padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border-strong);
   color: var(--fg-soft); background: var(--card);
 }
 .phase-signup { color: var(--accent); border-color: var(--accent); }
+.phase-submit { color: var(--accent-2); border-color: var(--accent-2); }
 .phase-vote { color: #fff; background: var(--accent); border-color: var(--accent); }
+.phase-ongoing { color: #fff; background: var(--accent-2); border-color: var(--accent-2); }
 .phase-ended { opacity: .7; }
+.mode-tag {
+  font-size: 11px; color: var(--muted); border: 1px dashed var(--border-strong);
+  border-radius: 999px; padding: 2px 9px;
+}
+.activity-when {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  margin: 18px 0 14px; padding: 14px 18px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+}
+.when-cal {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 66px; padding: 7px 10px; border-radius: 12px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff;
+}
+.when-day { font-size: 26px; font-weight: 900; line-height: 1.05; }
+.when-year { font-size: 11px; opacity: .92; }
+.when-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.when-line { display: flex; gap: 10px; font-size: 14px; color: var(--fg-soft); }
+.when-label { color: var(--muted); min-width: 62px; flex: 0 0 auto; }
+.phase-flow { display: grid; gap: 12px; margin: 0 0 6px; }
+.phase-step { min-width: 0; }
+.phase-track { height: 6px; border-radius: 999px; background: rgba(130,130,200,.16); overflow: hidden; }
+.phase-fill {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition: width .3s ease;
+}
+.phase-step-name { margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.phase-step-dates { font-size: 11px; color: var(--muted); line-height: 1.5; }
+.phase-step.active .phase-step-name { color: var(--accent); }
+.phase-step.done .phase-step-name { color: var(--fg-soft); }
+.phase-step.pending { opacity: .62; }
 .activity-cover img {
   width: 100%; max-height: 420px; object-fit: cover; border-radius: 14px; margin: 18px 0 10px;
 }
 .meta-row { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--muted); margin-top: 10px; }
-.deadline-row {
-  display: flex; flex-wrap: wrap; gap: 12px 20px; font-size: 12px; color: var(--muted);
-  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-  padding: 10px 14px; margin: 12px 0 4px;
-}
 .activity-panel {
   margin-top: 26px; background: var(--card); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 24px 28px; box-shadow: var(--shadow);
@@ -455,4 +577,10 @@ onMounted(async () => {
 .upload-btn { display: inline-flex; align-items: center; cursor: pointer; white-space: nowrap; }
 .cover-preview { margin-top: 10px; max-width: 220px; border-radius: 8px; display: block; }
 .own-work-note { color: var(--fg-soft); font-size: 14px; margin: 6px 0 0; }
+
+@media (max-width: 640px) {
+  .activity-when { gap: 12px; padding: 12px 14px; }
+  .when-label { min-width: 56px; }
+  .phase-flow { grid-template-columns: 1fr !important; gap: 14px; }
+}
 </style>

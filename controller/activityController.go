@@ -23,16 +23,19 @@ func (ctrl AdminApiController) Activities(c *gin.Context) {
 
 func (ctrl AdminApiController) ActivitySave(c *gin.Context) {
 	var form struct {
-		Id        int    `form:"id" json:"id"`
-		Title     string `form:"title" json:"title"`
-		Cover     string `form:"cover" json:"cover"`
-		Summary   string `form:"summary" json:"summary"`
-		Content   string `form:"content" json:"content"`
-		Location  string `form:"location" json:"location"`
-		StartTime string `form:"startTime" json:"startTime"`
-		SignupEnd string `form:"signupEnd" json:"signupEnd"`
-		SubmitEnd string `form:"submitEnd" json:"submitEnd"`
-		VoteEnd   string `form:"voteEnd" json:"voteEnd"`
+		Id          int    `form:"id" json:"id"`
+		Title       string `form:"title" json:"title"`
+		Cover       string `form:"cover" json:"cover"`
+		Summary     string `form:"summary" json:"summary"`
+		Content     string `form:"content" json:"content"`
+		Location    string `form:"location" json:"location"`
+		Mode        string `form:"mode" json:"mode"`
+		StartTime   string `form:"startTime" json:"startTime"`
+		EndTime     string `form:"endTime" json:"endTime"`
+		SignupStart string `form:"signupStart" json:"signupStart"`
+		SignupEnd   string `form:"signupEnd" json:"signupEnd"`
+		SubmitEnd   string `form:"submitEnd" json:"submitEnd"`
+		VoteEnd     string `form:"voteEnd" json:"voteEnd"`
 	}
 	_ = c.ShouldBind(&form)
 
@@ -47,7 +50,25 @@ func (ctrl AdminApiController) ActivitySave(c *gin.Context) {
 		return
 	}
 
-	// 三个截止时间按顺序兜底:报名截止→作品提交截止→投票截止,保证阶段边界单调
+	mode := strings.ToLower(strings.TrimSpace(form.Mode))
+	if mode == "" {
+		mode = ActivityModeWork
+	}
+	if mode != ActivityModeWork && mode != ActivityModeSimple {
+		respFail(c, errCodeParam, "活动形式不正确")
+		return
+	}
+
+	// 报名开始:留空则使用活动创建时间(由模型推导)
+	var signupStart *time.Time
+	if v := strings.TrimSpace(form.SignupStart); v != "" {
+		t, err := parseActivityTime(v)
+		if err != nil {
+			respFail(c, errCodeParam, "报名开始时间格式不正确")
+			return
+		}
+		signupStart = &t
+	}
 	signupEnd := start
 	if v := strings.TrimSpace(form.SignupEnd); v != "" {
 		t, err := parseActivityTime(v)
@@ -57,44 +78,72 @@ func (ctrl AdminApiController) ActivitySave(c *gin.Context) {
 		}
 		signupEnd = t
 	}
-	submitEnd := signupEnd.AddDate(0, 0, 7)
-	if v := strings.TrimSpace(form.SubmitEnd); v != "" {
-		t, err := parseActivityTime(v)
-		if err != nil {
-			respFail(c, errCodeParam, "作品提交截止时间格式不正确")
-			return
-		}
-		submitEnd = t
-	}
-	voteEnd := submitEnd.AddDate(0, 0, 7)
-	if v := strings.TrimSpace(form.VoteEnd); v != "" {
-		t, err := parseActivityTime(v)
-		if err != nil {
-			respFail(c, errCodeParam, "投票截止时间格式不正确")
-			return
-		}
-		voteEnd = t
-	}
-	if !submitEnd.After(signupEnd) {
-		respFail(c, errCodeParam, "作品提交截止时间必须晚于报名截止时间")
-		return
-	}
-	if !voteEnd.After(submitEnd) {
-		respFail(c, errCodeParam, "投票截止时间必须晚于作品提交截止时间")
+	if signupStart != nil && !signupEnd.After(*signupStart) {
+		respFail(c, errCodeParam, "报名截止时间必须晚于报名开始时间")
 		return
 	}
 
+	var endTime, submitEnd, voteEnd *time.Time
+	if mode == ActivityModeSimple {
+		// 仅报名活动:只保留报名期与活动开始/结束,不设作品提交与投票
+		if v := strings.TrimSpace(form.EndTime); v != "" {
+			t, err := parseActivityTime(v)
+			if err != nil {
+				respFail(c, errCodeParam, "活动结束时间格式不正确")
+				return
+			}
+			if t.Before(start) {
+				respFail(c, errCodeParam, "活动结束时间不能早于活动开始时间")
+				return
+			}
+			endTime = &t
+		}
+	} else {
+		// 作品征集活动:提交与投票截止按顺序兜底,保证阶段边界单调
+		se := signupEnd.AddDate(0, 0, 7)
+		if v := strings.TrimSpace(form.SubmitEnd); v != "" {
+			t, err := parseActivityTime(v)
+			if err != nil {
+				respFail(c, errCodeParam, "作品提交截止时间格式不正确")
+				return
+			}
+			se = t
+		}
+		ve := se.AddDate(0, 0, 7)
+		if v := strings.TrimSpace(form.VoteEnd); v != "" {
+			t, err := parseActivityTime(v)
+			if err != nil {
+				respFail(c, errCodeParam, "投票截止时间格式不正确")
+				return
+			}
+			ve = t
+		}
+		if !se.After(signupEnd) {
+			respFail(c, errCodeParam, "作品提交截止时间必须晚于报名截止时间")
+			return
+		}
+		if !ve.After(se) {
+			respFail(c, errCodeParam, "投票截止时间必须晚于作品提交截止时间")
+			return
+		}
+		submitEnd = &se
+		voteEnd = &ve
+	}
+
 	row := Activity{
-		Id:        form.Id,
-		Title:     title,
-		Cover:     strings.TrimSpace(form.Cover),
-		Summary:   strings.TrimSpace(form.Summary),
-		Content:   form.Content,
-		Location:  strings.TrimSpace(form.Location),
-		StartTime: start,
-		SignupEnd: &signupEnd,
-		SubmitEnd: &submitEnd,
-		VoteEnd:   &voteEnd,
+		Id:          form.Id,
+		Title:       title,
+		Cover:       strings.TrimSpace(form.Cover),
+		Summary:     strings.TrimSpace(form.Summary),
+		Content:     form.Content,
+		Location:    strings.TrimSpace(form.Location),
+		Mode:        mode,
+		StartTime:   start,
+		EndTime:     endTime,
+		SignupStart: signupStart,
+		SignupEnd:   &signupEnd,
+		SubmitEnd:   submitEnd,
+		VoteEnd:     voteEnd,
 	}
 	if row.Id > 0 {
 		if _, err := new(Activity).GetActivityById(row.Id); err != nil {
@@ -171,8 +220,24 @@ type activityWorkView struct {
 }
 
 // activityPhase 返回活动当前所处阶段:
-// signup(报名中) / submit(作品提交中) / vote(投票中) / ended(已结束)
+// upcoming(报名未开始) / signup(报名中) / submit(征集中) / vote(投票中) /
+// waiting(报名结束待开始,仅报名活动) / ongoing(进行中,仅报名活动) / ended(已结束)
 func activityPhase(a Activity, now time.Time) string {
+	if now.Before(a.SignupStartTime()) {
+		return "upcoming"
+	}
+	if a.IsSimple() {
+		if !now.After(a.SignupDeadline()) {
+			return "signup"
+		}
+		if now.Before(a.StartTime) {
+			return "waiting"
+		}
+		if !now.After(a.ActivityEnd()) {
+			return "ongoing"
+		}
+		return "ended"
+	}
 	if now.After(a.VoteDeadline()) {
 		return "ended"
 	}
@@ -183,6 +248,49 @@ func activityPhase(a Activity, now time.Time) string {
 		return "signup"
 	}
 	return "submit"
+}
+
+// activityStageView 活动阶段:报名 / 征集 / 投票,或报名 / 活动进行。
+type activityStageView struct {
+	Key   string    `json:"key"`
+	Start time.Time `json:"start"`
+	End   time.Time `json:"end"`
+}
+
+// buildActivityStages 生成活动时间轴(进度条)所需阶段。
+func buildActivityStages(a Activity) []activityStageView {
+	signup := activityStageView{Key: "signup", Start: a.SignupStartTime(), End: a.SignupDeadline()}
+	if a.IsSimple() {
+		return []activityStageView{
+			signup,
+			{Key: "event", Start: a.StartTime, End: a.ActivityEnd()},
+		}
+	}
+	return []activityStageView{
+		signup,
+		{Key: "submit", Start: a.SignupDeadline(), End: a.SubmitDeadline()},
+		{Key: "vote", Start: a.SubmitDeadline(), End: a.VoteDeadline()},
+	}
+}
+
+// activityListView 读者端活动列表:附带当前阶段与阶段时间,便于展示日期和进度。
+type activityListView struct {
+	Activity
+	Phase  string              `json:"phase"`
+	Stages []activityStageView `json:"stages"`
+}
+
+// buildActivityList 为活动列表补充阶段信息。
+func buildActivityList(rows []Activity, now time.Time) []activityListView {
+	out := make([]activityListView, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, activityListView{
+			Activity: row,
+			Phase:    activityPhase(row, now),
+			Stages:   buildActivityStages(row),
+		})
+	}
+	return out
 }
 
 func activityWorkToView(row ActivityWork, votes int64) activityWorkView {

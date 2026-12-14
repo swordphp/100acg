@@ -8,19 +8,61 @@ import (
 )
 
 // Activity 社团活动。读者端按活动时间渲染「预告 / 回顾」纵向时间轴。
+// Mode: work(作品征集) | simple(仅报名参与,如户外活动、观影会)。
 // SignupEnd/SubmitEnd/VoteEnd 为报名、作品提交、投票的截止时间(为空时按 StartTime 推导)。
 type Activity struct {
-	Id         int        `gorm:"primaryKey" json:"id"`
-	Title      string     `gorm:"column:title;size:200" json:"title"`
-	Cover      string     `gorm:"column:cover;size:500" json:"cover"`
-	Summary    string     `gorm:"column:summary;size:500" json:"summary"`
-	Content    string     `gorm:"column:content;type:text" json:"content"`
-	Location   string     `gorm:"column:location;size:200" json:"location"`
-	StartTime  time.Time  `gorm:"column:startTime" json:"startTime"`
-	SignupEnd  *time.Time `gorm:"column:signupEnd" json:"signupEnd"`
-	SubmitEnd  *time.Time `gorm:"column:submitEnd" json:"submitEnd"`
-	VoteEnd    *time.Time `gorm:"column:voteEnd" json:"voteEnd"`
-	CreateTime time.Time  `gorm:"column:createTime" json:"createTime"`
+	Id          int        `gorm:"primaryKey" json:"id"`
+	Title       string     `gorm:"column:title;size:200" json:"title"`
+	Cover       string     `gorm:"column:cover;size:500" json:"cover"`
+	Summary     string     `gorm:"column:summary;size:500" json:"summary"`
+	Content     string     `gorm:"column:content;type:text" json:"content"`
+	Location    string     `gorm:"column:location;size:200" json:"location"`
+	Mode        string     `gorm:"column:mode;size:16;default:work" json:"mode"`
+	StartTime   time.Time  `gorm:"column:startTime" json:"startTime"`
+	EndTime     *time.Time `gorm:"column:endTime" json:"endTime"`
+	SignupStart *time.Time `gorm:"column:signupStart" json:"signupStart"`
+	SignupEnd   *time.Time `gorm:"column:signupEnd" json:"signupEnd"`
+	SubmitEnd   *time.Time `gorm:"column:submitEnd" json:"submitEnd"`
+	VoteEnd     *time.Time `gorm:"column:voteEnd" json:"voteEnd"`
+	CreateTime  time.Time  `gorm:"column:createTime" json:"createTime"`
+}
+
+// 活动形式:work 需要提交作品并投票;simple 只需报名,活动开始/结束。
+const (
+	ActivityModeWork   = "work"
+	ActivityModeSimple = "simple"
+)
+
+// NormalizedMode 空值按 work 处理,兼容旧数据。
+func (model Activity) NormalizedMode() string {
+	if model.Mode == ActivityModeSimple {
+		return ActivityModeSimple
+	}
+	return ActivityModeWork
+}
+
+// IsSimple 是否为「仅报名」活动。
+func (model Activity) IsSimple() bool {
+	return model.NormalizedMode() == ActivityModeSimple
+}
+
+// SignupStartTime 报名开始时间(未配置时默认为活动创建时间)。
+func (model Activity) SignupStartTime() time.Time {
+	if model.SignupStart != nil && !model.SignupStart.IsZero() {
+		return *model.SignupStart
+	}
+	if !model.CreateTime.IsZero() {
+		return model.CreateTime
+	}
+	return model.StartTime.AddDate(0, 0, -14)
+}
+
+// ActivityEnd 活动结束时间(未配置时默认为活动开始时间)。
+func (model Activity) ActivityEnd() time.Time {
+	if model.EndTime != nil && !model.EndTime.IsZero() {
+		return *model.EndTime
+	}
+	return model.StartTime
 }
 
 func (Activity) TableName() string {
@@ -69,6 +111,7 @@ func (model Activity) GetActivityById(id int) (row Activity, err error) {
 // CreateActivity 新增活动
 func (model Activity) CreateActivity(row Activity) (int, error) {
 	row.CreateTime = time.Now()
+	row.Mode = row.NormalizedMode()
 	err := ConnInstance.Model(&model).Create(&row).Error
 	if err != nil {
 		Logf("create activity err", "%v", err)
@@ -79,15 +122,18 @@ func (model Activity) CreateActivity(row Activity) (int, error) {
 // UpdateActivity 修改活动(用 map 显式更新,避免零值字段被跳过)
 func (model Activity) UpdateActivity(row Activity) error {
 	return ConnInstance.Model(&model).Where("id = ?", row.Id).Updates(map[string]interface{}{
-		"title":     row.Title,
-		"cover":     row.Cover,
-		"summary":   row.Summary,
-		"content":   row.Content,
-		"location":  row.Location,
-		"startTime": row.StartTime,
-		"signupEnd": row.SignupEnd,
-		"submitEnd": row.SubmitEnd,
-		"voteEnd":   row.VoteEnd,
+		"title":       row.Title,
+		"cover":       row.Cover,
+		"summary":     row.Summary,
+		"content":     row.Content,
+		"location":    row.Location,
+		"mode":        row.NormalizedMode(),
+		"startTime":   row.StartTime,
+		"endTime":     row.EndTime,
+		"signupStart": row.SignupStart,
+		"signupEnd":   row.SignupEnd,
+		"submitEnd":   row.SubmitEnd,
+		"voteEnd":     row.VoteEnd,
 	}).Error
 }
 

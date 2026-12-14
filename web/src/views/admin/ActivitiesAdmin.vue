@@ -11,8 +11,8 @@ const dialog = ref(false)
 const saving = ref(false)
 const uploading = ref(false)
 const form = reactive({
-  id: 0, title: '', cover: '', summary: '', content: '', location: '', startTime: '',
-  signupEnd: '', submitEnd: '', voteEnd: '',
+  id: 0, title: '', cover: '', summary: '', content: '', location: '',
+  mode: 'work', startTime: '', endTime: '', signupStart: '', signupEnd: '', submitEnd: '', voteEnd: '',
 })
 
 async function load() {
@@ -36,8 +36,8 @@ function toInputTime(iso) {
 
 function openCreate() {
   Object.assign(form, {
-    id: 0, title: '', cover: '', summary: '', content: '', location: '', startTime: '',
-    signupEnd: '', submitEnd: '', voteEnd: '',
+    id: 0, title: '', cover: '', summary: '', content: '', location: '',
+    mode: 'work', startTime: '', endTime: '', signupStart: '', signupEnd: '', submitEnd: '', voteEnd: '',
   })
   dialog.value = true
 }
@@ -50,7 +50,10 @@ function openEdit(row) {
     summary: row.summary,
     content: row.content,
     location: row.location,
+    mode: row.mode === 'simple' ? 'simple' : 'work',
     startTime: toInputTime(row.startTime),
+    endTime: toInputTime(row.endTime),
+    signupStart: toInputTime(row.signupStart),
     signupEnd: toInputTime(row.signupEnd),
     submitEnd: toInputTime(row.submitEnd),
     voteEnd: toInputTime(row.voteEnd),
@@ -76,6 +79,14 @@ async function onCover(ev) {
 async function submit() {
   if (!form.title.trim()) { ElMessage.warning('请填写活动标题'); return }
   if (!form.startTime) { ElMessage.warning('请选择活动时间'); return }
+  if (form.mode === 'simple' && form.endTime && new Date(form.endTime) < new Date(form.startTime)) {
+    ElMessage.warning('活动结束时间不能早于活动开始时间')
+    return
+  }
+  if (form.signupStart && form.signupEnd && new Date(form.signupEnd) <= new Date(form.signupStart)) {
+    ElMessage.warning('报名截止时间必须晚于报名开始时间')
+    return
+  }
   saving.value = true
   try {
     await api.adminActivitySave(form)
@@ -123,6 +134,13 @@ onMounted(load)
     <el-table-column label="活动时间" width="180">
       <template #default="{ row }">{{ fmtDate(row.startTime, true) }}</template>
     </el-table-column>
+    <el-table-column label="形式" width="110">
+      <template #default="{ row }">
+        <el-tag :type="row.mode === 'simple' ? 'warning' : 'success'" size="small">
+          {{ row.mode === 'simple' ? '仅报名' : '作品征集' }}
+        </el-tag>
+      </template>
+    </el-table-column>
     <el-table-column label="状态" width="100">
       <template #default="{ row }">
         <el-tag :type="isUpcoming(row.startTime) ? 'success' : 'info'" size="small">
@@ -144,6 +162,12 @@ onMounted(load)
       <el-form-item label="标题">
         <el-input v-model="form.title" placeholder="例如:十月番观影会" />
       </el-form-item>
+      <el-form-item label="活动形式">
+        <el-radio-group v-model="form.mode">
+          <el-radio value="work">作品征集(报名 + 提交作品 + 投票)</el-radio>
+          <el-radio value="simple">仅报名参与(户外、观影会等)</el-radio>
+        </el-radio-group>
+      </el-form-item>
       <el-form-item label="活动时间">
         <el-date-picker
           v-model="form.startTime"
@@ -151,6 +175,26 @@ onMounted(load)
           value-format="YYYY-MM-DDTHH:mm:ss"
           placeholder="选择日期时间"
           style="width:100%"
+        />
+      </el-form-item>
+      <el-form-item v-if="form.mode === 'simple'" label="活动结束">
+        <el-date-picker
+          v-model="form.endTime"
+          type="datetime"
+          value-format="YYYY-MM-DDTHH:mm:ss"
+          placeholder="留空则与活动开始时间相同"
+          style="width:100%"
+          clearable
+        />
+      </el-form-item>
+      <el-form-item label="报名开始">
+        <el-date-picker
+          v-model="form.signupStart"
+          type="datetime"
+          value-format="YYYY-MM-DDTHH:mm:ss"
+          placeholder="留空则默认为创建时间"
+          style="width:100%"
+          clearable
         />
       </el-form-item>
       <el-form-item label="报名截止">
@@ -163,29 +207,36 @@ onMounted(load)
           clearable
         />
       </el-form-item>
-      <el-form-item label="提交截止">
-        <el-date-picker
-          v-model="form.submitEnd"
-          type="datetime"
-          value-format="YYYY-MM-DDTHH:mm:ss"
-          placeholder="留空则默认为报名截止后 7 天"
-          style="width:100%"
-          clearable
-        />
-      </el-form-item>
-      <el-form-item label="投票截止">
-        <el-date-picker
-          v-model="form.voteEnd"
-          type="datetime"
-          value-format="YYYY-MM-DDTHH:mm:ss"
-          placeholder="留空则默认为提交截止后 7 天"
-          style="width:100%"
-          clearable
-        />
-      </el-form-item>
+      <template v-if="form.mode === 'work'">
+        <el-form-item label="提交截止">
+          <el-date-picker
+            v-model="form.submitEnd"
+            type="datetime"
+            value-format="YYYY-MM-DDTHH:mm:ss"
+            placeholder="留空则默认为报名截止后 7 天"
+            style="width:100%"
+            clearable
+          />
+        </el-form-item>
+        <el-form-item label="投票截止">
+          <el-date-picker
+            v-model="form.voteEnd"
+            type="datetime"
+            value-format="YYYY-MM-DDTHH:mm:ss"
+            placeholder="留空则默认为提交截止后 7 天"
+            style="width:100%"
+            clearable
+          />
+        </el-form-item>
+      </template>
       <el-form-item>
         <span class="muted" style="font-size:12px;line-height:1.6">
-          报名截止后不能再报名;作品提交截止后作品锁定;投票在提交截止后开始,投票截止后出结果。
+          <template v-if="form.mode === 'work'">
+            报名截止后不能再报名;作品提交截止后作品锁定;投票在提交截止后开始,投票截止后出结果。
+          </template>
+          <template v-else>
+            仅报名活动不需要提交作品和投票;报名截止后不能再报名,活动按开始/结束时间展示。
+          </template>
         </span>
       </el-form-item>
       <el-form-item label="地点">
