@@ -23,12 +23,70 @@ type workSeed struct {
 	BaseVotes int    `json:"baseVotes"`
 }
 
+type voteSeed struct {
+	Author    string `json:"author"`
+	Title     string `json:"title"`
+	BaseVotes int    `json:"baseVotes"`
+}
+
 const activityTitle = "2020四驱车赛道设计比赛"
 
 func main() {
 	worksPath := flag.String("works", "works.json", "works metadata json")
+	votesPath := flag.String("votes", "", "update baseVotes from json (author/title/baseVotes)")
+	contentOnly := flag.Bool("content-only", false, "only refresh the activity markdown content")
 	cover := flag.String("cover", "/assets/uploads/activity/2020-track/cover.webp", "activity cover url")
 	flag.Parse()
+
+	conf, err := lib.LoadConfig()
+	if err != nil {
+		log.Fatalf("load config: %v", err)
+	}
+	if err := models.Connect(conf); err != nil {
+		log.Fatalf("connect db: %v", err)
+	}
+
+	var activity models.Activity
+	models.ConnInstance.Where("title = ?", activityTitle).First(&activity)
+	if activity.Id == 0 {
+		log.Fatalf("activity %q not found", activityTitle)
+	}
+
+	// 只刷新活动正文,不动作品。
+	if *contentOnly {
+		if err := models.ConnInstance.Model(&models.Activity{}).
+			Where("id = ?", activity.Id).
+			Update("content", activityContent).Error; err != nil {
+			log.Fatalf("update content: %v", err)
+		}
+		fmt.Println("updated activity content", activity.Id)
+		return
+	}
+
+	// 只更新历史票数,不动作品与 id。
+	if *votesPath != "" {
+		raw, err := os.ReadFile(*votesPath)
+		if err != nil {
+			log.Fatalf("read votes: %v", err)
+		}
+		var votes []voteSeed
+		if err := json.Unmarshal(raw, &votes); err != nil {
+			log.Fatalf("parse votes: %v", err)
+		}
+		for _, v := range votes {
+			res := models.ConnInstance.Model(&models.ActivityWork{}).
+				Where("activityId = ? AND authorName = ? AND title = ?", activity.Id, v.Author, v.Title).
+				Update("baseVotes", v.BaseVotes)
+			if res.Error != nil {
+				log.Fatalf("update %s/%s: %v", v.Author, v.Title, res.Error)
+			}
+			if res.RowsAffected == 0 {
+				fmt.Printf("WARN no work matched %s / %s\n", v.Author, v.Title)
+			}
+		}
+		fmt.Printf("updated %d works' baseVotes\n", len(votes))
+		return
+	}
 
 	raw, err := os.ReadFile(*worksPath)
 	if err != nil {
@@ -37,14 +95,6 @@ func main() {
 	var seeds []workSeed
 	if err := json.Unmarshal(raw, &seeds); err != nil {
 		log.Fatalf("parse works: %v", err)
-	}
-
-	conf, err := lib.LoadConfig()
-	if err != nil {
-		log.Fatalf("load config: %v", err)
-	}
-	if err := models.Connect(conf); err != nil {
-		log.Fatalf("connect db: %v", err)
 	}
 
 	cst := time.FixedZone("CST", 8*3600)
@@ -137,5 +187,5 @@ const activityContent = `# 2020 四驱车赛道设计比赛
 
 赛道设计工具:[96楼四驱车赛道设计器](http://www.96lou.com/4wd/)
 
-> 本页内容与作品图片整理自 100°C 动漫社知识库。作品按当年的投票区顺序收录,票数待原始投票结果补充。
+> 本页内容与作品图片整理自 100°C 动漫社知识库。作品按当年的投票区顺序收录,票数为知识库页面的点赞数。
 `

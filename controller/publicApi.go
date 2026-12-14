@@ -187,7 +187,10 @@ func (PublicApi) ActivityInfo(c *gin.Context) {
 			respFail(c, errCodeServer, "加载作品失败")
 			return
 		}
-		voteTotal = new(ActivityVote).CountByActivity(id)
+		voteTotal = 0
+		for _, w := range works {
+			voteTotal += w.Votes
+		}
 	}
 	winnerWorkId := 0
 	if !activity.IsSimple() && phase == "ended" && len(works) > 0 && works[0].Votes > 0 {
