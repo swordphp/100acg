@@ -1,8 +1,11 @@
 package controller
 
 import (
+	"fmt"
+	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -163,6 +166,39 @@ func (PublicApi) Activities(c *gin.Context) {
 }
 
 /**
+ * ActivityCover 为没有上传配图的活动生成一张渐变封面,风格与演示活动一致。
+ * 以活动 ID 稳定选取配色,便于缓存。
+ */
+func (PublicApi) ActivityCover(c *gin.Context) {
+	name := strings.TrimSuffix(c.Param("name"), ".svg")
+	id, err := strconv.Atoi(name)
+	if err != nil || id <= 0 {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	c.Header("Cache-Control", "public, max-age=86400")
+	c.Data(http.StatusOK, "image/svg+xml; charset=utf-8", []byte(activityCoverSVG(id)))
+}
+
+// activityCoverSVG 生成与演示封面同款的渐变图(800x450,无文字)。
+func activityCoverSVG(id int) string {
+	palettes := [][2]string{
+		{"#ff2e88", "#7c3aed"},
+		{"#22d3ee", "#2563eb"},
+		{"#f59e0b", "#ef4444"},
+		{"#34d399", "#0ea5e9"},
+	}
+	decos := []string{
+		`<circle cx="640" cy="90" r="170" fill="#fff" opacity=".13"/><circle cx="120" cy="390" r="130" fill="#fff" opacity=".09"/>`,
+		`<circle cx="690" cy="360" r="90" fill="#fff" opacity=".12"/>`,
+		`<circle cx="400" cy="330" r="180" fill="#fde68a" opacity=".55"/><circle cx="400" cy="330" r="120" fill="#fff" opacity=".18"/>`,
+		`<circle cx="130" cy="110" r="55" fill="#fff" opacity=".18"/>`,
+	}
+	p := palettes[id%len(palettes)]
+	return fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient></defs><rect width="800" height="450" fill="url(#g)"/>%s<rect x="24" y="24" width="752" height="402" rx="18" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2"/></svg>`, p[0], p[1], decos[id%len(decos)])
+}
+
+/**
  * ActivityInfo 返回单个活动详情:报名人数、作品(含票数)、阶段与截止时间。
  * 公开接口不返回成员邮箱等隐私字段。
  */
@@ -197,7 +233,7 @@ func (PublicApi) ActivityInfo(c *gin.Context) {
 		winnerWorkId = works[0].Id
 	}
 	respOK(c, gin.H{
-		"activity": activity,
+		"activity": withActivityCover(activity),
 		"deadlines": gin.H{
 			"signupEnd": activity.SignupDeadline(),
 			"submitEnd": activity.SubmitDeadline(),
@@ -246,7 +282,7 @@ func (PublicApi) ActivityWorkInfo(c *gin.Context) {
 	}
 	respOK(c, gin.H{
 		"work":     activityWorkToView(work, votes),
-		"activity": activity,
+		"activity": withActivityCover(activity),
 		"phase":    phase,
 		"isWinner": winnerWorkId == work.Id,
 	})

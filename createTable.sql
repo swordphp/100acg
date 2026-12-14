@@ -180,6 +180,7 @@ CREATE TABLE `happyblog_tblActivity` (
   `content` text DEFAULT NULL COMMENT 'markdown',
   `location` varchar(200) DEFAULT NULL,
   `mode` varchar(16) NOT NULL DEFAULT 'work' COMMENT 'work | simple',
+  `status` varchar(16) NOT NULL DEFAULT 'normal' COMMENT 'normal | flaked | postponed (locked)',
   `startTime` datetime NOT NULL COMMENT 'activity start time',
   `endTime` datetime DEFAULT NULL COMMENT 'event end (simple mode)',
   `signupStart` datetime DEFAULT NULL COMMENT 'sign-up start; null = createTime',

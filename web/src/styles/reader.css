@@ -359,27 +359,29 @@ html[data-theme="light"] .timeline-card:hover {
   font-size: 20px; margin: 0 0 20px; padding-left: 14px;
   border-left: 4px solid var(--accent); line-height: 1.2;
 }
-.timeline { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0 5%; padding: 8px 0 10px; }
+.timeline { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 5%; padding: 8px 0 10px; }
 .timeline::before {
   content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px;
   background: linear-gradient(var(--accent), var(--accent-2));
   transform: translateX(-50%); opacity: .45; z-index: 0;
 }
 /* 拉链式:左右两列贴着中线,右列整体下移半张卡,上下错开咬合 */
-.timeline-col { display: flex; flex-direction: column; gap: 26px; position: relative; z-index: 1; }
+.timeline-col { display: flex; flex-direction: column; gap: 26px; position: relative; z-index: 1; min-width: 0; }
 .timeline-col.right { padding-top: 120px; }
-.timeline-item { position: relative; }
+.timeline-item { position: relative; min-width: 0; }
 .timeline-card {
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-  box-shadow: var(--shadow); padding: 22px 24px; position: relative; z-index: 1;
+  box-shadow: var(--shadow); padding: 22px 24px; position: relative; z-index: 1; min-width: 0;
 }
 .timeline-item.upcoming .timeline-card { box-shadow: 0 0 0 1px var(--accent), var(--shadow-hover); }
 .timeline-date { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
 .timeline-card h3 { margin: 0 0 6px; font-size: 20px; color: var(--fg); }
 .timeline-meta { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
 .timeline-summary { color: var(--fg-soft); margin: 0 0 10px; }
-.timeline-content { color: var(--fg-soft); font-size: 15px; }
+.timeline-content { color: var(--fg-soft); font-size: 15px; overflow-wrap: anywhere; }
 .timeline-content img { max-width: 100%; border-radius: 6px; }
+.timeline-content table { display: block; width: 100%; max-width: 100%; overflow-x: auto; }
+.timeline-content pre { overflow-x: auto; }
 .timeline-cover { margin: 4px 0 14px; }
 .timeline-cover img { width: 100%; height: auto; }
 @media (max-width: 760px) {

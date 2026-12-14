@@ -41,6 +41,7 @@ const isSimple = computed(() => {
   if (detail.value && detail.value.mode) return detail.value.mode === 'simple'
   return !!activity.value && activity.value.mode === 'simple'
 })
+const isLocked = computed(() => phase.value === 'flaked' || phase.value === 'postponed')
 const stages = computed(() => (detail.value && detail.value.stages) || [])
 const activityEnd = computed(
   () => (detail.value && detail.value.activityEnd) || (activity.value && activity.value.startTime) || ''
@@ -73,6 +74,8 @@ const phaseLabel = computed(() => {
     waiting: 'reader.activity.phaseWaiting',
     ongoing: 'reader.activity.phaseOngoing',
     ended: 'reader.activity.phaseEnded',
+    flaked: 'reader.activity.phaseFlaked',
+    postponed: 'reader.activity.phasePostponed',
   }
   return map[phase.value] ? t(map[phase.value]) : ''
 })
@@ -110,7 +113,12 @@ function workRoute(w) {
   return { name: 'reader-activity-work', params: { id: w.id } }
 }
 
+function openWork(w) {
+  router.push(workRoute(w))
+}
+
 function voteLabel(w) {
+  if (isLocked.value) return phaseLabel.value
   if (votedWorkId.value === w.id) return t('reader.activity.voted')
   if (!state.value || !state.value.canVote) {
     return phase.value === 'ended' ? t('reader.activity.voteClosed') : t('reader.activity.voteNotOpen')
@@ -284,6 +292,7 @@ onUnmounted(() => {
       <div class="activity-head">
         <span class="phase-pill" :class="`phase-${phase}`">{{ phaseLabel }}</span>
         <span class="mode-tag">{{ isSimple ? $t('reader.activity.modeSimple') : $t('reader.activity.modeWork') }}</span>
+        <span v-if="isLocked" class="status-stamp">{{ phaseLabel }}</span>
       </div>
       <h1 class="article-title">{{ activity.title }}</h1>
       <p v-if="activity.summary" class="muted">{{ activity.summary }}</p>
@@ -310,7 +319,7 @@ onUnmounted(() => {
       </div>
 
       <div
-        v-if="stages.length"
+        v-if="stages.length && !isLocked"
         class="phase-flow"
         :style="{ gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))` }"
       >
@@ -348,6 +357,7 @@ onUnmounted(() => {
           </button>
         </div>
       </template>
+      <p v-if="isLocked" class="muted">{{ phaseLabel }}</p>
       <p v-else-if="signupState === 'upcoming'" class="muted">{{ $t('reader.activity.signupUpcoming') }}</p>
       <p v-else-if="signupState === 'closed'" class="muted">{{ $t('reader.activity.signupClosed') }}</p>
       <template v-else-if="!auth.isLoggedIn()">
@@ -373,13 +383,17 @@ onUnmounted(() => {
           :key="w.id"
           class="work-card"
           :class="{ winner: winnerId === w.id }"
+          role="link"
+          tabindex="0"
+          @click="openWork(w)"
+          @keyup.enter="openWork(w)"
         >
           <div v-if="w.cover" class="work-cover">
             <img :src="w.cover" :alt="w.title" loading="lazy" />
           </div>
           <div class="work-body">
             <div class="work-top">
-              <h3><router-link :to="workRoute(w)">{{ w.title }}</router-link></h3>
+              <h3><router-link :to="workRoute(w)" @click.stop>{{ w.title }}</router-link></h3>
               <span class="votes">{{ $t('reader.activity.voteCount', { n: w.votes }) }}</span>
             </div>
             <div class="work-author">
@@ -388,13 +402,13 @@ onUnmounted(() => {
               <span>{{ w.author.nickName || $t('reader.members.unnamed') }}</span>
             </div>
             <p v-if="w.content" class="work-content">{{ w.content }}</p>
-            <div class="work-links">
+            <div class="work-links" @click.stop>
               <router-link :to="workRoute(w)" class="work-link">{{ $t('reader.activity.viewWorkDetail') }} →</router-link>
               <a v-if="w.link" :href="w.link" target="_blank" rel="noopener" class="work-link">
                 {{ $t('reader.activity.openWork') }} ↗
               </a>
             </div>
-            <div class="work-actions">
+            <div class="work-actions" @click.stop>
               <span v-if="winnerId === w.id" class="winner-badge">🏆 {{ $t('reader.activity.winner') }}</span>
               <span v-else-if="isOwn(w)" class="own-mark">{{ $t('reader.activity.ownWork') }}</span>
               <span v-else></span>
@@ -402,7 +416,7 @@ onUnmounted(() => {
                 {{ $t('reader.activity.loginToVote') }}
               </router-link>
               <span v-else-if="!auth.isLoggedIn()" class="muted own-mark">
-                {{ phase === 'ended' ? $t('reader.activity.voteClosed') : $t('reader.activity.voteNotOpen') }}
+                {{ isLocked ? phaseLabel : (phase === 'ended' ? $t('reader.activity.voteClosed') : $t('reader.activity.voteNotOpen')) }}
               </span>
               <button
                 v-else-if="!isOwn(w)"
@@ -420,7 +434,7 @@ onUnmounted(() => {
       <p v-if="phase === 'vote'" class="muted panel-hint">{{ $t('reader.activity.voteHint') }}</p>
     </section>
 
-    <section v-if="!isSimple && auth.isLoggedIn() && (signedUp || (state && state.canSignup))" class="activity-panel">
+    <section v-if="!isSimple && !isLocked && auth.isLoggedIn() && (signedUp || (state && state.canSignup))" class="activity-panel">
       <template v-if="signedUp">
         <h2>{{ myWork ? $t('reader.activity.submitEditTitle') : $t('reader.activity.submitTitle') }}</h2>
         <p class="muted panel-hint">{{ $t('reader.activity.submitHint') }}</p>
@@ -487,6 +501,21 @@ onUnmounted(() => {
 
 <style scoped>
 .activity-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.status-stamp {
+  margin-left: auto;
+  transform: rotate(8deg);
+  padding: 5px 12px;
+  border: 3px solid #e5484d;
+  border-radius: 6px;
+  color: #e5484d;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  line-height: 1.1;
+  white-space: nowrap;
+  background: rgba(229, 72, 77, .08);
+  box-shadow: inset 0 0 0 1px rgba(229, 72, 77, .35);
+}
 .phase-pill {
   display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .04em;
   padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border-strong);
@@ -549,6 +578,7 @@ onUnmounted(() => {
 .work-card {
   display: flex; flex-direction: column; border: 1px solid var(--border);
   border-radius: 14px; overflow: hidden; background: var(--bg-soft, var(--card));
+  cursor: pointer;
 }
 .work-card.winner { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
 .work-cover img { width: 100%; height: 150px; object-fit: cover; display: block; }

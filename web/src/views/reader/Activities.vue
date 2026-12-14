@@ -1,12 +1,14 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { marked } from 'marked'
 import api from '@/api'
 import { fmtDate } from '@/utils/format'
 import WaveDivider from '@/components/WaveDivider.vue'
 
 const { t } = useI18n()
+const router = useRouter()
 const list = ref([])
 const loading = ref(true)
 const now = ref(Date.now())
@@ -26,7 +28,7 @@ const ongoing = computed(() =>
 )
 const past = computed(() =>
   list.value
-    .filter((a) => a.phase === 'ended')
+    .filter((a) => ['ended', 'flaked', 'postponed'].includes(a.phase))
     .sort((a, b) => new Date(b.startTime) - new Date(a.startTime))
 )
 
@@ -48,6 +50,8 @@ const PHASE_KEYS = {
   waiting: 'phaseWaiting',
   ongoing: 'phaseOngoing',
   ended: 'phaseEnded',
+  flaked: 'phaseFlaked',
+  postponed: 'phasePostponed',
 }
 const STAGE_KEYS = { signup: 'stageSignup', submit: 'stageSubmit', vote: 'stageVote', event: 'stageEvent' }
 
@@ -57,6 +61,14 @@ function phaseLabel(p) {
 
 function stageLabel(key) {
   return t('reader.activity.' + (STAGE_KEYS[key] || 'stageSignup'))
+}
+
+function isLocked(a) {
+  return a.phase === 'flaked' || a.phase === 'postponed'
+}
+
+function openActivity(a) {
+  router.push(`/activity/${a.id}`)
 }
 
 function stageState(s) {
@@ -137,13 +149,20 @@ onUnmounted(() => {
             class="timeline-item upcoming"
             :style="{ '--order': i * 2 + ci }"
           >
-            <div class="timeline-card tape">
+            <div
+              class="timeline-card tape"
+              role="link"
+              tabindex="0"
+              @click="openActivity(a)"
+              @keyup.enter="openActivity(a)"
+            >
+              <span v-if="isLocked(a)" class="status-stamp">{{ phaseLabel(a.phase) }}</span>
               <div class="timeline-top">
                 <span class="timeline-date">{{ $t('reader.activity.whenLabel') }} · {{ fmtDate(a.startTime, true) }}</span>
-                <span class="phase-pill" :class="'phase-' + a.phase">{{ phaseLabel(a.phase) }}</span>
+                <span v-if="!isLocked(a)" class="phase-pill" :class="'phase-' + a.phase">{{ phaseLabel(a.phase) }}</span>
               </div>
               <div v-if="a.mode === 'simple'" class="timeline-mode">{{ $t('reader.activities.modeSimple') }}</div>
-              <div v-if="a.stages && a.stages.length" class="timeline-flow">
+              <div v-if="!isLocked(a) && a.stages && a.stages.length" class="timeline-flow">
                 <div class="mini-track">
                   <span v-for="s in a.stages" :key="s.key" class="mini-seg">
                     <i :style="{ width: stageFill(s) + '%' }"></i>
@@ -162,7 +181,7 @@ onUnmounted(() => {
               <div v-if="a.location" class="timeline-meta">📍 {{ a.location }}</div>
               <p v-if="a.summary" class="timeline-summary">{{ a.summary }}</p>
               <div v-if="a.content" class="timeline-content" v-html="contentHtml(a)"></div>
-              <router-link class="btn small ghost timeline-more" :to="`/activity/${a.id}`">
+              <router-link class="btn small ghost timeline-more" :to="`/activity/${a.id}`" @click.stop>
                 {{ $t('reader.activities.more') }}
               </router-link>
             </div>
@@ -186,13 +205,20 @@ onUnmounted(() => {
             class="timeline-item ongoing"
             :style="{ '--order': i * 2 + ci }"
           >
-            <div class="timeline-card tape">
+            <div
+              class="timeline-card tape"
+              role="link"
+              tabindex="0"
+              @click="openActivity(a)"
+              @keyup.enter="openActivity(a)"
+            >
+              <span v-if="isLocked(a)" class="status-stamp">{{ phaseLabel(a.phase) }}</span>
               <div class="timeline-top">
                 <span class="timeline-date">{{ $t('reader.activity.whenLabel') }} · {{ fmtDate(a.startTime, true) }}</span>
-                <span class="phase-pill" :class="'phase-' + a.phase">{{ phaseLabel(a.phase) }}</span>
+                <span v-if="!isLocked(a)" class="phase-pill" :class="'phase-' + a.phase">{{ phaseLabel(a.phase) }}</span>
               </div>
               <div v-if="a.mode === 'simple'" class="timeline-mode">{{ $t('reader.activities.modeSimple') }}</div>
-              <div v-if="a.stages && a.stages.length" class="timeline-flow">
+              <div v-if="!isLocked(a) && a.stages && a.stages.length" class="timeline-flow">
                 <div class="mini-track">
                   <span v-for="s in a.stages" :key="s.key" class="mini-seg">
                     <i :style="{ width: stageFill(s) + '%' }"></i>
@@ -211,7 +237,7 @@ onUnmounted(() => {
               <div v-if="a.location" class="timeline-meta">📍 {{ a.location }}</div>
               <p v-if="a.summary" class="timeline-summary">{{ a.summary }}</p>
               <div v-if="a.content" class="timeline-content" v-html="contentHtml(a)"></div>
-              <router-link class="btn small ghost timeline-more" :to="`/activity/${a.id}`">
+              <router-link class="btn small ghost timeline-more" :to="`/activity/${a.id}`" @click.stop>
                 {{ $t('reader.activities.more') }}
               </router-link>
             </div>
@@ -235,13 +261,20 @@ onUnmounted(() => {
             class="timeline-item"
             :style="{ '--order': i * 2 + ci }"
           >
-            <div class="timeline-card tape">
+            <div
+              class="timeline-card tape"
+              role="link"
+              tabindex="0"
+              @click="openActivity(a)"
+              @keyup.enter="openActivity(a)"
+            >
+              <span v-if="isLocked(a)" class="status-stamp">{{ phaseLabel(a.phase) }}</span>
               <div class="timeline-top">
                 <span class="timeline-date">{{ $t('reader.activity.whenLabel') }} · {{ fmtDate(a.startTime, true) }}</span>
-                <span class="phase-pill" :class="'phase-' + a.phase">{{ phaseLabel(a.phase) }}</span>
+                <span v-if="!isLocked(a)" class="phase-pill" :class="'phase-' + a.phase">{{ phaseLabel(a.phase) }}</span>
               </div>
               <div v-if="a.mode === 'simple'" class="timeline-mode">{{ $t('reader.activities.modeSimple') }}</div>
-              <div v-if="a.stages && a.stages.length" class="timeline-flow">
+              <div v-if="!isLocked(a) && a.stages && a.stages.length" class="timeline-flow">
                 <div class="mini-track">
                   <span v-for="s in a.stages" :key="s.key" class="mini-seg">
                     <i :style="{ width: stageFill(s) + '%' }"></i>
@@ -260,7 +293,7 @@ onUnmounted(() => {
               <div v-if="a.location" class="timeline-meta">📍 {{ a.location }}</div>
               <p v-if="a.summary" class="timeline-summary">{{ a.summary }}</p>
               <div v-if="a.content" class="timeline-content" v-html="contentHtml(a)"></div>
-              <router-link class="btn small ghost timeline-more" :to="`/activity/${a.id}`">
+              <router-link class="btn small ghost timeline-more" :to="`/activity/${a.id}`" @click.stop>
                 {{ $t('reader.activities.more') }}
               </router-link>
             </div>
@@ -277,6 +310,26 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.timeline-card { cursor: pointer; }
+.status-stamp {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 3;
+  transform: rotate(8deg);
+  padding: 6px 12px;
+  border: 3px solid #e5484d;
+  border-radius: 6px;
+  color: #e5484d;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  line-height: 1.1;
+  white-space: nowrap;
+  background: rgba(229, 72, 77, .08);
+  box-shadow: inset 0 0 0 1px rgba(229, 72, 77, .35);
+  pointer-events: none;
+}
 .timeline-more { margin-top: 10px; }
 .timeline-groups { display: flex; flex-direction: column; }
 .group-ongoing { order: 1; }

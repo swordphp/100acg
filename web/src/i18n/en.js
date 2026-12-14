@@ -93,6 +93,8 @@ export default {
       phaseSubmit: 'Works open',
       phaseVote: 'Voting',
       phaseEnded: 'Ended',
+      phaseFlaked: 'Flaked',
+      phasePostponed: 'Postponed indefinitely',
       phaseUpcoming: 'Sign-up soon',
       phaseWaiting: 'Sign-up closed',
       phaseOngoing: 'In progress',

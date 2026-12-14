@@ -71,11 +71,12 @@ func (ctrl MemberController) ActivityState(c *gin.Context) {
 	}
 
 	signedUp := signup.Id > 0
-	canSignup := !signedUp && !now.Before(activity.SignupStartTime()) && !now.After(activity.SignupDeadline())
-	canCancelSignup := signedUp && work.Id == 0 && !now.After(activity.SignupDeadline())
-	canSubmitWork := signedUp && !now.After(activity.SubmitDeadline()) && (work.Id == 0 || workVotes == 0)
-	canRemoveWork := work.Id > 0 && workVotes == 0 && !now.After(activity.SubmitDeadline())
-	canVote := !now.Before(activity.SubmitDeadline()) && !now.After(activity.VoteDeadline())
+	locked := activity.IsLocked()
+	canSignup := !locked && !signedUp && !now.Before(activity.SignupStartTime()) && !now.After(activity.SignupDeadline())
+	canCancelSignup := !locked && signedUp && work.Id == 0 && !now.After(activity.SignupDeadline())
+	canSubmitWork := !locked && signedUp && !now.After(activity.SubmitDeadline()) && (work.Id == 0 || workVotes == 0)
+	canRemoveWork := !locked && work.Id > 0 && workVotes == 0 && !now.After(activity.SubmitDeadline())
+	canVote := !locked && !now.Before(activity.SubmitDeadline()) && !now.After(activity.VoteDeadline())
 	// 仅报名活动不设作品与投票
 	if activity.IsSimple() {
 		canSubmitWork = false
@@ -104,6 +105,10 @@ func (ctrl MemberController) ActivitySignup(c *gin.Context) {
 	activityId, _ := strconv.Atoi(c.DefaultPostForm("activityId", "0"))
 	activity, ok := loadActivity(c, activityId)
 	if !ok {
+		return
+	}
+	if activity.IsLocked() {
+		respFail(c, errCodeParam, "该活动已锁定,不再接受报名")
 		return
 	}
 	if time.Now().Before(activity.SignupStartTime()) {
@@ -143,6 +148,10 @@ func (ctrl MemberController) ActivityCancelSignup(c *gin.Context) {
 		respFail(c, errCodeParam, "你尚未报名该活动")
 		return
 	}
+	if activity.IsLocked() {
+		respFail(c, errCodeParam, "该活动已锁定,无法取消报名")
+		return
+	}
 	if time.Now().After(activity.SignupDeadline()) {
 		respFail(c, errCodeParam, "报名已截止,无法取消")
 		return
@@ -168,6 +177,10 @@ func (ctrl MemberController) ActivityWorkSave(c *gin.Context) {
 	}
 	if activity.IsSimple() {
 		respFail(c, errCodeParam, "该活动仅需报名,无需提交作品")
+		return
+	}
+	if activity.IsLocked() {
+		respFail(c, errCodeParam, "该活动已锁定,不能提交作品")
 		return
 	}
 	signup, _ := new(ActivitySignup).Get(activityId, u.Id)
@@ -239,6 +252,10 @@ func (ctrl MemberController) ActivityWorkRemove(c *gin.Context) {
 		respFail(c, errCodeParam, "该活动不设作品")
 		return
 	}
+	if activity.IsLocked() {
+		respFail(c, errCodeParam, "该活动已锁定,不能删除作品")
+		return
+	}
 	work, _ := new(ActivityWork).GetByActivityAndUser(activityId, u.Id)
 	if work.Id == 0 {
 		respFail(c, errCodeNotFound, "作品不存在")
@@ -270,6 +287,10 @@ func (ctrl MemberController) ActivityVote(c *gin.Context) {
 	}
 	if activity.IsSimple() {
 		respFail(c, errCodeParam, "该活动不设投票")
+		return
+	}
+	if activity.IsLocked() {
+		respFail(c, errCodeParam, "该活动已锁定,不能投票")
 		return
 	}
 	now := time.Now()

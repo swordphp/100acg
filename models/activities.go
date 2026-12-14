@@ -18,6 +18,7 @@ type Activity struct {
 	Content     string     `gorm:"column:content;type:text" json:"content"`
 	Location    string     `gorm:"column:location;size:200" json:"location"`
 	Mode        string     `gorm:"column:mode;size:16;default:work" json:"mode"`
+	Status      string     `gorm:"column:status;size:16;default:normal" json:"status"`
 	StartTime   time.Time  `gorm:"column:startTime" json:"startTime"`
 	EndTime     *time.Time `gorm:"column:endTime" json:"endTime"`
 	SignupStart *time.Time `gorm:"column:signupStart" json:"signupStart"`
@@ -32,6 +33,29 @@ const (
 	ActivityModeWork   = "work"
 	ActivityModeSimple = "simple"
 )
+
+// 活动状态:normal 正常流转;flaked 被鸽了;postponed 无限延期。
+// 后两者只能由管理员设置,设置后活动阶段不再随时间流转。
+const (
+	ActivityStatusNormal    = "normal"
+	ActivityStatusFlaked    = "flaked"
+	ActivityStatusPostponed = "postponed"
+)
+
+// NormalizedStatus 空值按 normal 处理,兼容旧数据。
+func (model Activity) NormalizedStatus() string {
+	switch model.Status {
+	case ActivityStatusFlaked, ActivityStatusPostponed:
+		return model.Status
+	default:
+		return ActivityStatusNormal
+	}
+}
+
+// IsLocked 被鸽了/无限延期的活动处于锁定状态,不再流转阶段。
+func (model Activity) IsLocked() bool {
+	return model.NormalizedStatus() != ActivityStatusNormal
+}
 
 // NormalizedMode 空值按 work 处理,兼容旧数据。
 func (model Activity) NormalizedMode() string {
@@ -112,6 +136,7 @@ func (model Activity) GetActivityById(id int) (row Activity, err error) {
 func (model Activity) CreateActivity(row Activity) (int, error) {
 	row.CreateTime = time.Now()
 	row.Mode = row.NormalizedMode()
+	row.Status = row.NormalizedStatus()
 	err := ConnInstance.Model(&model).Create(&row).Error
 	if err != nil {
 		Logf("create activity err", "%v", err)
@@ -128,6 +153,7 @@ func (model Activity) UpdateActivity(row Activity) error {
 		"content":     row.Content,
 		"location":    row.Location,
 		"mode":        row.NormalizedMode(),
+		"status":      row.NormalizedStatus(),
 		"startTime":   row.StartTime,
 		"endTime":     row.EndTime,
 		"signupStart": row.SignupStart,

@@ -93,6 +93,8 @@ export default {
       phaseSubmit: '作品提交中',
       phaseVote: '投票中',
       phaseEnded: '已结束',
+      phaseFlaked: '被鸽了',
+      phasePostponed: '无限延期',
       phaseUpcoming: '报名未开始',
       phaseWaiting: '报名已截止',
       phaseOngoing: '进行中',

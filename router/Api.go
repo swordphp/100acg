@@ -45,6 +45,7 @@ func ApiRouter(router *gin.Engine) {
 			pub.GET("/gallery/:id", publicApi.GalleryInfo)
 			pub.GET("/activities", publicApi.Activities)
 			pub.GET("/activity/:id", publicApi.ActivityInfo)
+			pub.GET("/activity-cover/:name", publicApi.ActivityCover)
 			pub.GET("/activity-work/:id", publicApi.ActivityWorkInfo)
 			pub.GET("/members", publicApi.Members)
 

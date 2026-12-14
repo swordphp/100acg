@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -30,6 +31,7 @@ func (ctrl AdminApiController) ActivitySave(c *gin.Context) {
 		Content     string `form:"content" json:"content"`
 		Location    string `form:"location" json:"location"`
 		Mode        string `form:"mode" json:"mode"`
+		Status      string `form:"status" json:"status"`
 		StartTime   string `form:"startTime" json:"startTime"`
 		EndTime     string `form:"endTime" json:"endTime"`
 		SignupStart string `form:"signupStart" json:"signupStart"`
@@ -56,6 +58,15 @@ func (ctrl AdminApiController) ActivitySave(c *gin.Context) {
 	}
 	if mode != ActivityModeWork && mode != ActivityModeSimple {
 		respFail(c, errCodeParam, "活动形式不正确")
+		return
+	}
+
+	status := strings.ToLower(strings.TrimSpace(form.Status))
+	if status == "" {
+		status = ActivityStatusNormal
+	}
+	if status != ActivityStatusNormal && status != ActivityStatusFlaked && status != ActivityStatusPostponed {
+		respFail(c, errCodeParam, "活动状态不正确")
 		return
 	}
 
@@ -138,6 +149,7 @@ func (ctrl AdminApiController) ActivitySave(c *gin.Context) {
 		Content:     form.Content,
 		Location:    strings.TrimSpace(form.Location),
 		Mode:        mode,
+		Status:      status,
 		StartTime:   start,
 		EndTime:     endTime,
 		SignupStart: signupStart,
@@ -223,6 +235,10 @@ type activityWorkView struct {
 // upcoming(报名未开始) / signup(报名中) / submit(征集中) / vote(投票中) /
 // waiting(报名结束待开始,仅报名活动) / ongoing(进行中,仅报名活动) / ended(已结束)
 func activityPhase(a Activity, now time.Time) string {
+	// 管理员标记为「被鸽了 / 无限延期」后,阶段不再随时间流转。
+	if a.IsLocked() {
+		return a.NormalizedStatus()
+	}
 	if now.Before(a.SignupStartTime()) {
 		return "upcoming"
 	}
@@ -280,10 +296,24 @@ type activityListView struct {
 	Stages []activityStageView `json:"stages"`
 }
 
+// activityCoverURL 返回活动自动封面的地址:没有上传配图时按活动 ID 生成同风格渐变图。
+func activityCoverURL(id int) string {
+	return fmt.Sprintf("/api/activity-cover/%d.svg", id)
+}
+
+// withActivityCover 为没有配图的活动补一张自动生成的封面(仅用于读者端展示)。
+func withActivityCover(a Activity) Activity {
+	if strings.TrimSpace(a.Cover) == "" && a.Id > 0 {
+		a.Cover = activityCoverURL(a.Id)
+	}
+	return a
+}
+
 // buildActivityList 为活动列表补充阶段信息。
 func buildActivityList(rows []Activity, now time.Time) []activityListView {
 	out := make([]activityListView, 0, len(rows))
 	for _, row := range rows {
+		row = withActivityCover(row)
 		out = append(out, activityListView{
 			Activity: row,
 			Phase:    activityPhase(row, now),

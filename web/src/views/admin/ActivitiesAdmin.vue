@@ -12,7 +12,7 @@ const saving = ref(false)
 const uploading = ref(false)
 const form = reactive({
   id: 0, title: '', cover: '', summary: '', content: '', location: '',
-  mode: 'work', startTime: '', endTime: '', signupStart: '', signupEnd: '', submitEnd: '', voteEnd: '',
+  mode: 'work', status: 'normal', startTime: '', endTime: '', signupStart: '', signupEnd: '', submitEnd: '', voteEnd: '',
 })
 
 async function load() {
@@ -37,7 +37,7 @@ function toInputTime(iso) {
 function openCreate() {
   Object.assign(form, {
     id: 0, title: '', cover: '', summary: '', content: '', location: '',
-    mode: 'work', startTime: '', endTime: '', signupStart: '', signupEnd: '', submitEnd: '', voteEnd: '',
+    mode: 'work', status: 'normal', startTime: '', endTime: '', signupStart: '', signupEnd: '', submitEnd: '', voteEnd: '',
   })
   dialog.value = true
 }
@@ -51,6 +51,7 @@ function openEdit(row) {
     content: row.content,
     location: row.location,
     mode: row.mode === 'simple' ? 'simple' : 'work',
+    status: ['flaked', 'postponed'].includes(row.status) ? row.status : 'normal',
     startTime: toInputTime(row.startTime),
     endTime: toInputTime(row.endTime),
     signupStart: toInputTime(row.signupStart),
@@ -141,9 +142,11 @@ onMounted(load)
         </el-tag>
       </template>
     </el-table-column>
-    <el-table-column label="状态" width="100">
+    <el-table-column label="状态" width="120">
       <template #default="{ row }">
-        <el-tag :type="isUpcoming(row.startTime) ? 'success' : 'info'" size="small">
+        <el-tag v-if="row.status === 'flaked'" type="danger" size="small">被鸽了</el-tag>
+        <el-tag v-else-if="row.status === 'postponed'" type="danger" size="small">无限延期</el-tag>
+        <el-tag v-else :type="isUpcoming(row.startTime) ? 'success' : 'info'" size="small">
           {{ isUpcoming(row.startTime) ? '预告' : '回顾' }}
         </el-tag>
       </template>
@@ -167,6 +170,16 @@ onMounted(load)
           <el-radio value="work">作品征集(报名 + 提交作品 + 投票)</el-radio>
           <el-radio value="simple">仅报名参与(户外、观影会等)</el-radio>
         </el-radio-group>
+      </el-form-item>
+      <el-form-item label="活动状态">
+        <el-select v-model="form.status" style="width: 220px">
+          <el-option label="正常流转" value="normal" />
+          <el-option label="被鸽了(锁定)" value="flaked" />
+          <el-option label="无限延期(锁定)" value="postponed" />
+        </el-select>
+        <span class="muted" style="margin-left: 10px; font-size: 12px">
+          锁定后阶段不再流转,也不能报名/投稿/投票
+        </span>
       </el-form-item>
       <el-form-item label="活动时间">
         <el-date-picker
