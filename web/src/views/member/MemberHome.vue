@@ -21,7 +21,9 @@ const generatingInvite = ref(false)
 const inviteMsg = ref('')
 const avatarPresets = ref([])
 const presetOpen = ref(false)
+const avatarUploading = ref(false)
 const CROP_VIEW = 280
+const GIF_MAX_BYTES = 1024 * 1024
 const crop = reactive({
   open: false, src: '', el: null, w: 0, h: 0,
   zoom: 1, x: 0, y: 0,
@@ -174,10 +176,39 @@ async function confirmCrop() {
   }
 }
 
+function isGifFile(file) {
+  return file.type === 'image/gif' || /\.gif$/i.test(file.name || '')
+}
+
+// GIF 头像保留动画,不做裁剪和压缩;文件名不是 .gif 时补正扩展名,
+// 避免七牛按错误扩展名返回 Content-Type 导致动画不播放。
+function normalizeGifFile(file) {
+  if (/\.gif$/i.test(file.name || '')) return file
+  const base = (file.name || 'avatar').replace(/\.[^.]+$/, '') || 'avatar'
+  return new File([file], `${base}.gif`, { type: 'image/gif' })
+}
+
 async function onAvatar(ev) {
   const file = ev.target.files && ev.target.files[0]
   ev.target.value = ''
-  if (file) openCrop(file)
+  if (!file) return
+  // 动态 GIF:不动画面、不压缩,超过 1MB 直接报错。
+  if (isGifFile(file)) {
+    if (file.size > GIF_MAX_BYTES) {
+      alert(t('memberArea.avatarGifTooLarge'))
+      return
+    }
+    avatarUploading.value = true
+    try {
+      profile.headImageUri = await uploadImage(normalizeGifFile(file))
+    } catch (e) {
+      alert(e.message || t('memberArea.uploadFailed'))
+    } finally {
+      avatarUploading.value = false
+    }
+    return
+  }
+  openCrop(file)
 }
 
 async function saveProfile() {
@@ -297,10 +328,12 @@ async function copyInvite(code) {
           <button type="button" class="btn small" :disabled="!avatarPresets.length" @click="presetOpen = true">
             {{ $t('memberArea.choosePreset') }}
           </button>
-          <span class="muted" v-if="profile.headImageUri">{{ $t('memberArea.set') }}</span>
+          <span class="muted" v-if="avatarUploading">{{ $t('memberArea.uploading') }}</span>
+          <span class="muted" v-else-if="profile.headImageUri">{{ $t('memberArea.set') }}</span>
         </div>
       </div>
       <p class="avatar-hint muted">{{ $t('memberArea.avatarHint') }}</p>
+      <p class="avatar-hint avatar-gif-hint">{{ $t('memberArea.avatarGifHint') }}</p>
     </div>
     <div class="field">
       <label>{{ $t('memberArea.nickname') }}</label>
@@ -473,6 +506,7 @@ async function copyInvite(code) {
 .avatar-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .avatar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .avatar-hint { margin: 8px 0 0; font-size: 12px; line-height: 1.65; }
+.avatar-gif-hint { margin-top: 4px; color: var(--accent-2); }
 .modal-mask {
   position: fixed; inset: 0; z-index: 1000; padding: 20px;
   background: rgba(5, 7, 12, 0.72);

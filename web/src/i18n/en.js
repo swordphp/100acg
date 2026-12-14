@@ -235,6 +235,8 @@ export default {
     home: 'Profile',
     avatar: 'Avatar',
     avatarHint: 'Use a square (1:1) JPG / PNG / WebP image. Drag and zoom to crop; it is saved as a 320×320 round avatar. Keep the original under 5 MB.',
+    avatarGifHint: 'Animated GIF avatars are uploaded as-is (no compression, no cropping) and must be 1 MB or smaller; larger files are rejected with an error.',
+    avatarGifTooLarge: 'GIF avatars must be 1 MB or smaller. Please compress it or choose a smaller GIF.',
     uploading: 'Uploading…',
     uploadAvatar: 'Upload avatar',
     choosePreset: 'Choose avatar',
