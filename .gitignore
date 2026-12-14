@@ -32,6 +32,5 @@ assets/uploads/
 /shots/
 /.claude/launch.json
 
-# 导入用的生产数据快照(不提交,存放在仓库外)
-cmd/import2020/works.json
-cmd/import2021/activities.json
+# 导入工具的数据文件一律不提交(只留在本地/生产数据库)
+cmd/import*/*.json
