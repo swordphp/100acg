@@ -31,3 +31,7 @@ assets/uploads/
 # 本地预览截图与临时配置
 /shots/
 /.claude/launch.json
+
+# 导入用的生产数据快照(不提交,存放在仓库外)
+cmd/import2020/works.json
+cmd/import2021/activities.json
