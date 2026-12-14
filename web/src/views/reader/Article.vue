@@ -321,6 +321,7 @@ onMounted(() => {
       </template>
       <p v-else class="muted" style="margin-top:16px">{{ $t('reader.article.commentsClosed') }}</p>
     </section>
+    <div v-if="reactions" class="reaction-spacer" aria-hidden="true"></div>
   </template>
 </template>
 
@@ -336,18 +337,18 @@ onMounted(() => {
   margin-top: 14px;
 }
 
-/* ===== 文章互动操作条(桌面端贴在文章卡片右侧,垂直居中) ===== */
+/* ===== 文章互动操作条(悬浮在视口右侧、垂直居中,不随页面滚动) ===== */
 .article-shell { position: relative; }
 .reaction-rail {
-  position: absolute;
-  left: calc(100% + 16px);
+  position: fixed;
+  right: max(12px, calc(50vw - 570px));
   top: 50%;
   transform: translateY(-50%);
   width: 56px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  z-index: 10;
+  z-index: 40;
 }
 .reaction-btn {
   width: 56px;
@@ -447,14 +448,25 @@ onMounted(() => {
 .ip-gift { color: var(--accent); }
 .interaction-more { align-self: center; font-size: 13px; color: var(--muted); }
 
+.reaction-spacer { display: none; }
+
 @media (max-width: 1180px) {
   .reaction-rail {
-    position: static;
-    transform: none;
+    right: auto;
+    left: 50%;
+    top: auto;
+    bottom: 16px;
+    transform: translateX(-50%);
     width: auto;
     flex-direction: row;
     justify-content: center;
-    margin-top: 12px;
+    gap: 8px;
+    padding: 6px 10px;
+    background: var(--card-solid);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(12px);
   }
   .reaction-btn {
     width: auto;
@@ -462,6 +474,7 @@ onMounted(() => {
     gap: 6px;
     padding: 8px 16px;
     border-radius: 999px;
+    box-shadow: none;
   }
   .gift-pop {
     right: auto;
@@ -470,8 +483,10 @@ onMounted(() => {
     bottom: calc(100% + 10px);
     transform: translateX(-50%);
   }
+  .reaction-spacer { display: block; height: 78px; }
 }
 @media (max-width: 640px) {
   .article-interactions { padding: 20px 18px; }
 }
+
 </style>

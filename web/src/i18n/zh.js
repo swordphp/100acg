@@ -234,7 +234,7 @@ export default {
     home: '个人资料',
     avatar: '头像',
     avatarHint: '建议使用 1:1 正方形图片,支持 JPG / PNG / WebP;上传后可拖动、缩放裁剪,统一保存为 320×320 圆形头像。原图建议不超过 5MB,超大图片可能无法上传。',
-    avatarGifHint: '动态 GIF 头像:不压缩、不裁剪,大小必须不超过 1MB,超过会直接报错并拒绝上传。',
+    avatarGifHint: '动态的GIF图片,1M大小,不会进行压缩 ,但是呢--> 只能上传1M ,超出斩立决.',
     avatarGifTooLarge: 'GIF 头像不能超过 1MB,请压缩或换一张更小的 GIF 后再上传。',
     uploading: '上传中…',
     uploadAvatar: '上传头像',
