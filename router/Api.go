@@ -36,6 +36,7 @@ func ApiRouter(router *gin.Engine) {
 		pub := apiGroup.Group("", sessionMW)
 		{
 			pub.GET("/siteinfo", publicApi.SiteInfo)
+			pub.GET("/notices/:page", publicApi.Notices)
 			pub.GET("/feed/:page", publicApi.Feed)
 			pub.GET("/tags", publicApi.Tags)
 			pub.GET("/tag/:id/articles", publicApi.TagArticles)

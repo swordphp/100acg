@@ -13,6 +13,25 @@ const (
 	VisibilityPrivate = "private"
 )
 
+// 文章类型:article(普通文章,默认) | notice(公告/通知,仅管理员发布)
+const (
+	ArticleTypeArticle = "article"
+	ArticleTypeNotice  = "notice"
+)
+
+// NormalizeArticleType 归一化文章类型,未知值一律按普通文章处理
+func NormalizeArticleType(v string) string {
+	if strings.ToLower(strings.TrimSpace(v)) == ArticleTypeNotice {
+		return ArticleTypeNotice
+	}
+	return ArticleTypeArticle
+}
+
+// articleTypeCond 返回文章类型对应的 WHERE 条件(兼容旧数据:空值按普通文章处理)
+func articleTypeCond(articleType string) (string, []interface{}) {
+	return "IFNULL(NULLIF(articleType,''),'article') = ?", []interface{}{NormalizeArticleType(articleType)}
+}
+
 // NormalizeVisibility 归一化可见范围,未知值一律按「仅社团成员」处理
 func NormalizeVisibility(v string) string {
 	switch strings.ToLower(strings.TrimSpace(v)) {
@@ -64,6 +83,10 @@ type Article struct {
 	Uri          string    `gorm:"column:uri" json:"uri,omitempty"`
 	// 可见范围:public | member(默认) | private
 	Visibility string `gorm:"column:visibility;size:16;default:member" json:"visibility"`
+	// 文章类型:article(默认) | notice(公告)
+	ArticleType string `gorm:"column:articleType;size:16;default:article;index" json:"articleType"`
+	// 公告置顶(仅 notice 使用)
+	Pinned int8 `gorm:"column:pinned;default:0" json:"pinned"`
 }
 
 func (Article) TableName() string {
@@ -115,6 +138,19 @@ func (model Article) MigrateVisibility() {
 }
 
 /**
+ * 兼容旧库:早期文章没有 articleType 字段,统一迁移为普通文章
+ */
+func (model Article) MigrateArticleType() {
+	err := ConnInstance.Model(&model).
+		Where("articleType IS NULL OR articleType = '' OR articleType NOT IN (?)",
+			[]string{ArticleTypeArticle, ArticleTypeNotice}).
+		Update("articleType", ArticleTypeArticle).Error
+	if err != nil {
+		Logf("migrate article type err", "%v", err)
+	}
+}
+
+/**
  * 返回总数据行数
  *
  * return: int
@@ -122,7 +158,28 @@ func (model Article) MigrateVisibility() {
  */
 func (model Article) GetArticlesTotal() (total int, err error) {
 	var cnt int64
-	err = ConnInstance.Model(&model).Count(&cnt).Error
+	q := ConnInstance.Model(&model)
+	if cond, args := articleTypeCond(ArticleTypeArticle); cond != "" {
+		q = q.Where(cond, args...)
+	}
+	err = q.Count(&cnt).Error
+	total = int(cnt)
+	return
+}
+
+/**
+ * 返回公告总数(后台公告管理使用)
+ *
+ * return: int
+ * return: error
+ */
+func (model Article) GetNoticesAdminTotal() (total int, err error) {
+	var cnt int64
+	q := ConnInstance.Model(&model)
+	if cond, args := articleTypeCond(ArticleTypeNotice); cond != "" {
+		q = q.Where(cond, args...)
+	}
+	err = q.Count(&cnt).Error
 	total = int(cnt)
 	return
 }
@@ -138,6 +195,9 @@ func (model Article) GetPublishedTotal(viewer ArticleViewer) (total int, err err
 	var cnt int64
 	q := ConnInstance.Model(&model).
 		Where("pubStatus = ? and independPage <> ?", 1, 1)
+	if cond, args := articleTypeCond(ArticleTypeArticle); cond != "" {
+		q = q.Where(cond, args...)
+	}
 	if cond, args := viewer.visibilityCond(); cond != "" {
 		q = q.Where(cond, args...)
 	}
@@ -165,6 +225,9 @@ func (Article) GetArticleListView(viewer ArticleViewer, page int) (rows []Articl
 	q := ConnInstance.Select("id,title,createTime,updateTime,authorId,brief,keywords,headimage,uri,visibility").
 		Preload("AuthorInfo").
 		Where("pubStatus = ? and independPage <> ?", 1, 1)
+	if cond, args := articleTypeCond(ArticleTypeArticle); cond != "" {
+		q = q.Where(cond, args...)
+	}
 	if cond, args := viewer.visibilityCond(); cond != "" {
 		q = q.Where(cond, args...)
 	}
@@ -175,6 +238,86 @@ func (Article) GetArticleListView(viewer ArticleViewer, page int) (rows []Articl
 		return nil, err
 	}
 	return rows, err
+}
+
+/**
+ * 获取读者端公告列表(仅已发布公告,置顶优先,按发布时间倒序)
+ *
+ * param: ArticleViewer viewer 读者身份
+ * param: int page
+ * return: []Article
+ * return: error
+ */
+func (Article) GetNoticeList(viewer ArticleViewer, page int) (rows []Article, err error) {
+	limitStart := 0
+	perPage := 10
+	if page > 1 {
+		limitStart = (page - 1) * perPage
+	}
+	q := ConnInstance.Select("id,title,createTime,updateTime,authorId,brief,headimage,visibility,articleType,pinned").
+		Preload("AuthorInfo").
+		Where("pubStatus = ? and independPage <> ?", 1, 1)
+	if cond, args := articleTypeCond(ArticleTypeNotice); cond != "" {
+		q = q.Where(cond, args...)
+	}
+	if cond, args := viewer.visibilityCond(); cond != "" {
+		q = q.Where(cond, args...)
+	}
+	err = q.Order("pinned DESC, createTime DESC, id DESC").
+		Offset(limitStart).Limit(perPage).
+		Find(&rows).Error
+	if err != nil {
+		Logf("get notice list err", "%v", err)
+	}
+	return
+}
+
+/**
+ * 返回读者可见的已发布公告总数
+ *
+ * param: ArticleViewer viewer 读者身份
+ * return: int
+ * return: error
+ */
+func (model Article) GetNoticeTotal(viewer ArticleViewer) (total int, err error) {
+	var cnt int64
+	q := ConnInstance.Model(&model).
+		Where("pubStatus = ? and independPage <> ?", 1, 1)
+	if cond, args := articleTypeCond(ArticleTypeNotice); cond != "" {
+		q = q.Where(cond, args...)
+	}
+	if cond, args := viewer.visibilityCond(); cond != "" {
+		q = q.Where(cond, args...)
+	}
+	err = q.Count(&cnt).Error
+	total = int(cnt)
+	return
+}
+
+/**
+ * 获取后台公告列表(不区分发布状态,置顶优先,按创建时间倒序)
+ *
+ * param: int page
+ * return: []Article
+ * return: error
+ */
+func (Article) GetNoticesAdminList(page int) (rows []Article, err error) {
+	limitStart := 0
+	perPage := 20
+	if page > 1 {
+		limitStart = (page - 1) * perPage
+	}
+	q := ConnInstance.Preload("AuthorInfo")
+	if cond, args := articleTypeCond(ArticleTypeNotice); cond != "" {
+		q = q.Where(cond, args...)
+	}
+	err = q.Order("pinned DESC, createTime DESC, id DESC").
+		Offset(limitStart).Limit(perPage).
+		Find(&rows).Error
+	if err != nil {
+		Logf("get notices admin list err", "%v", err)
+	}
+	return
 }
 
 /**
@@ -192,6 +335,9 @@ func (Article) GetPublishedArticlesForFeed(viewer ArticleViewer, limit int) (row
 	q := ConnInstance.Select("id,title,createTime,updateTime,authorId,brief,keywords,headimage,uri,visibility").
 		Preload("AuthorInfo").
 		Where("pubStatus = ? and independPage <> ?", 1, 1)
+	if cond, args := articleTypeCond(ArticleTypeArticle); cond != "" {
+		q = q.Where(cond, args...)
+	}
 	if cond, args := viewer.visibilityCond(); cond != "" {
 		q = q.Where(cond, args...)
 	}
@@ -200,6 +346,20 @@ func (Article) GetPublishedArticlesForFeed(viewer ArticleViewer, limit int) (row
 		Logf("get feed articles err", "%v", err)
 	}
 	return
+}
+
+/**
+ * 更新公告置顶状态
+ *
+ * param: int id
+ * param: int8 pinned
+ * return: error
+ */
+func (model Article) UpdatePinned(id int, pinned int8) error {
+	if pinned != 0 {
+		pinned = 1
+	}
+	return ConnInstance.Model(&model).Where("id = ?", id).Update("pinned", pinned).Error
 }
 
 /**
@@ -217,6 +377,9 @@ func (Article) GetPublishedArticlesByIds(viewer ArticleViewer, ids []int) (rows 
 	q := ConnInstance.Select("id,title,createTime,updateTime,authorId,brief,keywords,headimage,uri,visibility").
 		Preload("AuthorInfo").
 		Where("id in (?) and pubStatus = ?", ids, 1)
+	if cond, args := articleTypeCond(ArticleTypeArticle); cond != "" {
+		q = q.Where(cond, args...)
+	}
 	if cond, args := viewer.visibilityCond(); cond != "" {
 		q = q.Where(cond, args...)
 	}
@@ -237,6 +400,19 @@ func (Article) GetPublishedArticlesByIds(viewer ArticleViewer, ids []int) (rows 
  * return: error
  */
 func (Article) GetArticlesList(order string, page int) (rows []Article, err error) {
+	return new(Article).GetArticlesListByType(order, page, ArticleTypeArticle)
+}
+
+/**
+ * 后台文章列表:按类型分页(article 普通文章 / notice 公告)
+ *
+ * param: string order
+ * param: int    page
+ * param: string articleType
+ * return: []Article
+ * return: error
+ */
+func (Article) GetArticlesListByType(order string, page int, articleType string) (rows []Article, err error) {
 	allowOrder := map[string]int8{
 		"createTime ASC":  1,
 		"createTime DESC": 1,
@@ -257,7 +433,11 @@ func (Article) GetArticlesList(order string, page int) (rows []Article, err erro
 	} else {
 		limitStart = (page - 1) * perPage
 	}
-	ConnInstance.Preload("AuthorInfo").Order(order).Offset(limitStart).Limit(perPage).Find(&rows)
+	q := ConnInstance.Preload("AuthorInfo")
+	if cond, args := articleTypeCond(articleType); cond != "" {
+		q = q.Where(cond, args...)
+	}
+	err = q.Order(order).Offset(limitStart).Limit(perPage).Find(&rows).Error
 	return rows, err
 }
 
@@ -271,6 +451,7 @@ func (model Article) CreateArticleRow(row Article) (insertId int) {
 	row.CreateTime = time.Now()
 	row.UpdateTime = time.Now()
 	row.Visibility = NormalizeVisibility(row.Visibility)
+	row.ArticleType = NormalizeArticleType(row.ArticleType)
 	// 记住调用方期望的开关值:GORM 在带 default 标签时可能把结构体字段回填成默认值
 	allowComment := row.AllowComment
 	err := ConnInstance.Model(&model).Create(&row).Error
@@ -303,6 +484,10 @@ func (model Article) UpdateArticleRow(row Article) (affectRows int64) {
 	if err := ConnInstance.Model(&model).Where("id = ?", row.Id).Update("allowComment", row.AllowComment).Error; err != nil {
 		Logf("update article allowComment err", "%v", err)
 	}
+	// 同理,公告取消置顶(pinned=0)也需要显式写入
+	if err := ConnInstance.Model(&model).Where("id = ?", row.Id).Update("pinned", row.Pinned).Error; err != nil {
+		Logf("update article pinned err", "%v", err)
+	}
 	return db.RowsAffected
 }
 
@@ -328,10 +513,12 @@ func (model Article) RemoveRow(id int) (affectRows int64) {
  * return: error
  */
 func (Article) GetArticlesByAuthor(authorId int) (rows []Article, err error) {
-	err = ConnInstance.Preload("AuthorInfo").
-		Where("authorId = ?", authorId).
-		Order("updateTime DESC").
-		Find(&rows).Error
+	q := ConnInstance.Preload("AuthorInfo").
+		Where("authorId = ?", authorId)
+	if cond, args := articleTypeCond(ArticleTypeArticle); cond != "" {
+		q = q.Where(cond, args...)
+	}
+	err = q.Order("updateTime DESC").Find(&rows).Error
 	if err != nil {
 		Logf("get articles by author err", "%v", err)
 	}

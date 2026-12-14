@@ -39,6 +39,13 @@ func AdminRouter(router *gin.Engine) {
 		api.POST("/article/save", CAdminApi.ArticleSave)
 		api.POST("/article/remove", CAdminApi.ArticleRemove)
 
+		//公告(仅管理员发布)
+		api.GET("/notices", CArticle.Notices)
+		api.GET("/notice/:id", CArticle.NoticeEdit)
+		api.POST("/notice/save", CAdminApi.NoticeSave)
+		api.POST("/notice/remove", CAdminApi.NoticeRemove)
+		api.POST("/notice/pin", CAdminApi.NoticePin)
+
 		//图集
 		api.GET("/galleries", CAdminApi.GalleryList)
 		api.GET("/gallery/:id", CAdminApi.GalleryInfo)

@@ -78,6 +78,29 @@ func (PublicApi) Feed(c *gin.Context) {
 }
 
 /**
+ * Notices 返回读者端公告列表(仅已发布且对当前读者可见的公告,每页 10 条)。
+ */
+func (PublicApi) Notices(c *gin.Context) {
+	page, _ := strconv.Atoi(c.Param("page"))
+	if page < 1 {
+		page = 1
+	}
+	viewer := currentArticleViewer(c)
+	notices, err := new(Article).GetNoticeList(viewer, page)
+	if err != nil {
+		respFail(c, errCodeServer, "get notice list error")
+		return
+	}
+	total, _ := new(Article).GetNoticeTotal(viewer)
+	respOK(c, gin.H{
+		"list":     scrubArticleAuthors(notices),
+		"total":    total,
+		"page":     page,
+		"pageSize": 10,
+	})
+}
+
+/**
  * SiteInfo 返回站点基本信息,供读者端 SPA 渲染页头与标题。
  * github 仅在后台开启「展示」时才返回具体值,否则为空字符串。
  */

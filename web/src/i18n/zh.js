@@ -2,6 +2,7 @@ export default {
   lang: { zh: '中文', en: 'English', label: '语言' },
   nav: {
     home: '首页',
+    notices: '公告',
     activities: '活动',
     galleries: '相册',
     albums: '专辑',
@@ -423,6 +424,7 @@ export default {
     menu: {
       dashboard: '仪表盘',
       articles: '文章',
+      notices: '公告',
       tags: '标签',
       albums: '专辑',
       galleries: '相册',
@@ -580,5 +582,22 @@ export default {
     newPh: '新标签名称',
     needName: '请输入标签名',
     confirmDel: '删除标签「{name}」?',
+  },
+  notice: {
+    readerTitle: '公告',
+    listTitle: '公告',
+    write: '发布公告',
+    editTitle: '编辑公告',
+    title: '标题',
+    pinned: '置顶',
+    visibilityHint: '公告默认公开;改成仅社团成员或私密后,只有对应读者能看到',
+    pinnedHint: '置顶后会排在公告列表最前',
+    top: '置顶',
+    empty: '还没有公告。',
+    back: '« 全部公告',
+    notFound: '公告不存在或无权查看。',
+    confirmDel: '删除公告「{title}」?',
+    pinnedDone: '已置顶',
+    unpinnedDone: '已取消置顶',
   },
 }

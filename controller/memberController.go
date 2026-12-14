@@ -54,7 +54,7 @@ func (ctrl MemberController) MyArticleEdit(c *gin.Context) {
 
 // SaveArticle 成员新建/更新自己的文章(归属校验)
 func (ctrl MemberController) SaveArticle(c *gin.Context) {
-	id, err := saveArticleCore(c, ctrl.GetCacheUinfo(c), false)
+	id, err := saveArticleCore(c, ctrl.GetCacheUinfo(c), false, ArticleTypeArticle)
 	if err != nil {
 		respFail(c, errCodeParam, err.Error())
 		return

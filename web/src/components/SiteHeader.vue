@@ -36,6 +36,7 @@ async function onLogout() {
       </router-link>
       <nav class="site-nav">
         <router-link to="/">{{ $t('nav.home') }}</router-link>
+        <router-link to="/notices">{{ $t('nav.notices') }}</router-link>
         <router-link to="/activities">{{ $t('nav.activities') }}</router-link>
         <router-link to="/galleries">{{ $t('memberGallery.title') }}</router-link>
         <router-link to="/albums">{{ $t('nav.albums') }}</router-link>

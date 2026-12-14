@@ -131,6 +131,47 @@ func (ctrl AdminApiController) Upload(c *gin.Context) {
  */
 func (ctrl AdminApiController) ArticleRemove(c *gin.Context) {
 	articleId, _ := strconv.Atoi(c.DefaultPostForm("id", "0"))
+	respOK(c, gin.H{"affectRows": removeArticleWithRelations(articleId)})
+}
+
+/**
+ * NoticeRemove 删除公告,并清理其评论与互动数据。
+ */
+func (ctrl AdminApiController) NoticeRemove(c *gin.Context) {
+	articleId, _ := strconv.Atoi(c.DefaultPostForm("id", "0"))
+	existing, _ := new(Article).GetArticleInfo(articleId)
+	if existing.Id == 0 || NormalizeArticleType(existing.ArticleType) != ArticleTypeNotice {
+		respFail(c, errCodeNotFound, "公告不存在")
+		return
+	}
+	respOK(c, gin.H{"affectRows": removeArticleWithRelations(articleId)})
+}
+
+/**
+ * NoticePin 设置/取消公告置顶。
+ */
+func (ctrl AdminApiController) NoticePin(c *gin.Context) {
+	articleId, _ := strconv.Atoi(c.DefaultPostForm("id", "0"))
+	pinned, _ := strconv.Atoi(c.DefaultPostForm("pinned", "0"))
+	existing, _ := new(Article).GetArticleInfo(articleId)
+	if existing.Id == 0 || NormalizeArticleType(existing.ArticleType) != ArticleTypeNotice {
+		respFail(c, errCodeNotFound, "公告不存在")
+		return
+	}
+	if pinned != 0 {
+		pinned = 1
+	}
+	if err := new(Article).UpdatePinned(articleId, int8(pinned)); err != nil {
+		respFail(c, errCodeServer, err.Error())
+		return
+	}
+	respOK(c, gin.H{"pinned": pinned})
+}
+
+/**
+ * removeArticleWithRelations 删除文章并清理专辑关联、计数、评论、互动与图集。
+ */
+func removeArticleWithRelations(articleId int) int64 {
 	rowAffect := new(Article).RemoveRow(articleId)
 
 	//删除专辑关联并减少计数
@@ -146,7 +187,7 @@ func (ctrl AdminApiController) ArticleRemove(c *gin.Context) {
 	new(ArticleGift).RemoveByArticle(articleId)
 	//删除该文章关联的图集
 	new(Gallery).DeleteByArticle(articleId)
-	respOK(c, gin.H{"affectRows": rowAffect})
+	return rowAffect
 }
 
 /**
@@ -192,7 +233,19 @@ func (ctrl AdminApiController) TagRemove(c *gin.Context) {
  * ArticleSave 管理员新建/更新文章。
  */
 func (ctrl AdminApiController) ArticleSave(c *gin.Context) {
-	articleId, err := saveArticleCore(c, ctrl.GetCacheUinfo(c), true)
+	articleId, err := saveArticleCore(c, ctrl.GetCacheUinfo(c), true, ArticleTypeArticle)
+	if err != nil {
+		respFail(c, errCodeParam, err.Error())
+		return
+	}
+	respOK(c, gin.H{"articleId": articleId})
+}
+
+/**
+ * NoticeSave 管理员新建/更新公告(仅公告类型)。
+ */
+func (ctrl AdminApiController) NoticeSave(c *gin.Context) {
+	articleId, err := saveArticleCore(c, ctrl.GetCacheUinfo(c), true, ArticleTypeNotice)
 	if err != nil {
 		respFail(c, errCodeParam, err.Error())
 		return
@@ -203,14 +256,20 @@ func (ctrl AdminApiController) ArticleSave(c *gin.Context) {
 /**
  * saveArticleCore 新建或更新文章的核心逻辑,供管理员与成员共用。
  * allowOthers=false 时只允许修改本人的文章。
+ * articleType 为 article(普通文章)或 notice(公告),由调用方决定,不信任表单。
  * id 为 0 表示新建;albumId 为 -1 表示无专辑。
  */
-func saveArticleCore(c *gin.Context, actor User, allowOthers bool) (articleId int, err error) {
+func saveArticleCore(c *gin.Context, actor User, allowOthers bool, articleType string) (articleId int, err error) {
+	articleType = NormalizeArticleType(articleType)
 	articleId, _ = strconv.Atoi(c.DefaultPostForm("id", "0"))
 	pubStatus, _ := strconv.ParseInt(c.PostForm("pubStatus"), 0, 8)
 	independPage, _ := strconv.ParseInt(c.PostForm("independPage"), 0, 8)
-	// 评论开关:缺省为开启,兼容旧表单
-	allowComment, _ := strconv.ParseInt(c.DefaultPostForm("allowComment", "1"), 0, 8)
+	// 评论开关:普通文章缺省开启,公告缺省关闭,兼容旧表单
+	allowCommentDefault := "1"
+	if articleType == ArticleTypeNotice {
+		allowCommentDefault = "0"
+	}
+	allowComment, _ := strconv.ParseInt(c.DefaultPostForm("allowComment", allowCommentDefault), 0, 8)
 	if allowComment != 0 {
 		allowComment = 1
 	}
@@ -225,10 +284,24 @@ func saveArticleCore(c *gin.Context, actor User, allowOthers bool) (articleId in
 	articleModel.ContentType = contentType
 	articleModel.PubStatus = int8(pubStatus)
 	articleModel.IndependPage = int8(independPage)
-	// 可见范围:缺省为「仅社团成员」,未知值同样按 member 处理
-	visibility := NormalizeVisibility(c.DefaultPostForm("visibility", VisibilityMember))
+	// 可见范围:公告默认公开,普通文章默认「仅社团成员」,未知值同样按 member 处理
+	visibilityDefault := VisibilityMember
+	if articleType == ArticleTypeNotice {
+		visibilityDefault = VisibilityPublic
+	}
+	visibility := NormalizeVisibility(c.DefaultPostForm("visibility", visibilityDefault))
 	articleModel.AllowComment = int8(allowComment)
 	articleModel.Visibility = visibility
+	articleModel.ArticleType = articleType
+	if articleType == ArticleTypeNotice {
+		// 公告不参与独立页
+		articleModel.IndependPage = 0
+		pinned, _ := strconv.ParseInt(c.DefaultPostForm("pinned", "0"), 0, 8)
+		if pinned != 0 {
+			pinned = 1
+		}
+		articleModel.Pinned = int8(pinned)
+	}
 	articleModel.Title = c.DefaultPostForm("title", "no title")
 	articleModel.Keywords = c.DefaultPostForm("keywords", "")
 	articleModel.Brief = c.DefaultPostForm("describe", "")
@@ -244,6 +317,10 @@ func saveArticleCore(c *gin.Context, actor User, allowOthers bool) (articleId in
 	articleModel.Uri = c.DefaultPostForm("uri", "")
 
 	albumId, _ := strconv.Atoi(c.PostForm("albumId"))
+	if articleType == ArticleTypeNotice {
+		// 公告不归属任何专辑
+		albumId = -1
+	}
 	albumModel := new(Album)
 	relationAlbum := new(RelationArticleAlbums)
 
@@ -255,6 +332,10 @@ func saveArticleCore(c *gin.Context, actor User, allowOthers bool) (articleId in
 		}
 		if !allowOthers && existing.AuthorId != actor.Id {
 			return 0, fmt.Errorf("无权修改他人的文章")
+		}
+		// 不允许在公告与普通文章之间互相转换,避免内容出现在错误的列表里
+		if NormalizeArticleType(existing.ArticleType) != articleType {
+			return 0, fmt.Errorf("文章类型不匹配")
 		}
 		originAlbumId := relationAlbum.GetBelongAlbumByArticleId(articleId)
 		articleModel.Id = articleId
@@ -283,19 +364,22 @@ func saveArticleCore(c *gin.Context, actor User, allowOthers bool) (articleId in
 		}
 	}
 
-	//处理标签关联:tags 为逗号分隔的标签 ID;提交空值表示清空标签
-	if tagsStr, ok := c.GetPostForm("tags"); ok {
-		tagIds := make([]int, 0)
-		for _, s := range strings.Split(tagsStr, ",") {
-			if id, _ := strconv.Atoi(s); id != 0 {
-				tagIds = append(tagIds, id)
+	// 公告不参与标签、图集、专辑,只保存正文本身
+	if articleType != ArticleTypeNotice {
+		//处理标签关联:tags 为逗号分隔的标签 ID;提交空值表示清空标签
+		if tagsStr, ok := c.GetPostForm("tags"); ok {
+			tagIds := make([]int, 0)
+			for _, s := range strings.Split(tagsStr, ",") {
+				if id, _ := strconv.Atoi(s); id != 0 {
+					tagIds = append(tagIds, id)
+				}
 			}
+			new(RelationArticleTags).Relations(tagIds, articleId)
 		}
-		new(RelationArticleTags).Relations(tagIds, articleId)
-	}
 
-	//同步文章关联的图集(创建/更新/删除),可见范围跟随文章
-	saveGalleryForArticle(c, articleModel.AuthorId, articleId, articleModel.Title, visibility)
+		//同步文章关联的图集(创建/更新/删除),可见范围跟随文章
+		saveGalleryForArticle(c, articleModel.AuthorId, articleId, articleModel.Title, visibility)
+	}
 	return articleId, nil
 }
 

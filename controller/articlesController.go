@@ -41,6 +41,43 @@ func (ctrl ArticleController) Articles(c *gin.Context) {
 	})
 }
 
+/**
+ * Notices 返回后台公告列表(分页,置顶优先)。
+ */
+func (ctrl ArticleController) Notices(c *gin.Context) {
+	nowPage, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if nowPage < 1 {
+		nowPage = 1
+	}
+
+	modelArticle := new(Article)
+	noticeList, err := modelArticle.GetNoticesAdminList(nowPage)
+	if err != nil {
+		respFail(c, errCodeServer, err.Error())
+		return
+	}
+	total, _ := modelArticle.GetNoticesAdminTotal()
+	respOK(c, gin.H{
+		"list":     noticeList,
+		"total":    total,
+		"page":     nowPage,
+		"pageSize": 20,
+	})
+}
+
+/**
+ * NoticeEdit 返回编辑公告所需的数据(仅公告类型)。
+ */
+func (ctrl ArticleController) NoticeEdit(c *gin.Context) {
+	articleId, _ := strconv.Atoi(c.Param("id"))
+	articleInfo, _ := new(Article).GetArticleInfo(articleId)
+	if articleInfo.Id == 0 || NormalizeArticleType(articleInfo.ArticleType) != ArticleTypeNotice {
+		respFail(c, errCodeNotFound, "公告不存在")
+		return
+	}
+	respOK(c, gin.H{"articleInfo": articleInfo})
+}
+
 // makeOrderStr 把排序字段/方向组织成白名单内的 ORDER BY 子句
 func (ctrl ArticleController) makeOrderStr(ob string, obStatus string) string {
 	asc := obStatus == "asc"

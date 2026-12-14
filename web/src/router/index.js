@@ -22,6 +22,8 @@ const routes = [
     component: ReaderLayout,
     children: [
       { path: '', name: 'home', component: Home },
+      { path: 'notices', name: 'reader-notices', component: () => import('@/views/reader/Notices.vue') },
+      { path: 'notice/:id', name: 'reader-notice', component: () => import('@/views/reader/NoticeDetail.vue'), props: true },
       { path: 'article/:id', name: 'reader-article', component: Article, props: true },
       { path: 'tag/:id', name: 'reader-tag', component: TagPage, props: true },
       { path: 'albums', name: 'reader-albums', component: Albums },
@@ -62,8 +64,11 @@ const routes = [
     children: [
       { path: '', name: 'admin-dashboard', component: () => import('@/views/admin/Dashboard.vue') },
       { path: 'articles', name: 'admin-articles', component: () => import('@/views/admin/Articles.vue') },
+      { path: 'notices', name: 'admin-notices', component: () => import('@/views/admin/NoticesAdmin.vue') },
       { path: 'article/new', name: 'admin-article-new', component: () => import('@/views/admin/ArticleEdit.vue') },
       { path: 'article/:id', name: 'admin-article-edit', component: () => import('@/views/admin/ArticleEdit.vue'), props: true },
+      { path: 'notice/new', name: 'admin-notice-new', component: () => import('@/views/admin/ArticleEdit.vue'), props: { notice: true } },
+      { path: 'notice/:id', name: 'admin-notice-edit', component: () => import('@/views/admin/ArticleEdit.vue'), props: (route) => ({ id: route.params.id, notice: true }) },
       { path: 'tags', name: 'admin-tags', component: () => import('@/views/admin/Tags.vue') },
       { path: 'albums', name: 'admin-albums', component: () => import('@/views/admin/AlbumsAdmin.vue') },
       { path: 'galleries', name: 'admin-galleries', component: () => import('@/views/admin/GalleriesAdmin.vue') },

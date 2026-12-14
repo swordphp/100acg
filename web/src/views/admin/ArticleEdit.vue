@@ -9,11 +9,16 @@ import '@vueup/vue-quill/dist/vue-quill.snow.css'
 import api from '@/api'
 import { uploadImage } from '@/utils/qiniu'
 
-const props = defineProps({ id: { type: [String, Number], default: 0 } })
+const props = defineProps({
+  id: { type: [String, Number], default: 0 },
+  // notice=true 时按公告编辑:仅管理员可进入,标题/字段与普通文章略有差异
+  notice: { type: Boolean, default: false },
+})
 const router = useRouter()
 const { t } = useI18n()
 
 const isEdit = computed(() => Number(props.id) > 0)
+const isNotice = computed(() => !!props.notice)
 const loading = ref(false)
 const saving = ref(false)
 const tagsList = ref([])
@@ -43,8 +48,9 @@ const f = reactive({
   albumId: -1,
   pubStatus: 1,
   independPage: 0,
-  allowComment: 1,
-  visibility: 'member',
+  allowComment: props.notice ? 0 : 1,
+  visibility: props.notice ? 'public' : 'member',
+  pinned: 0,
   galleryTitle: '',
   galleryDescription: '',
   galleryImages: [],
@@ -73,7 +79,7 @@ async function load() {
   loading.value = true
   try {
     if (isEdit.value) {
-      const data = await api.adminArticleEdit(props.id)
+      const data = isNotice.value ? await api.adminNoticeEdit(props.id) : await api.adminArticleEdit(props.id)
       const info = data.articleInfo || {}
       f.id = info.id || Number(props.id)
       f.title = info.title || ''
@@ -85,7 +91,8 @@ async function load() {
       f.pubStatus = info.pubStatus === 0 ? 0 : 1
       f.independPage = info.independPage === 1 ? 1 : 0
       f.allowComment = info.allowComment === 0 ? 0 : 1
-      f.visibility = ['public', 'member', 'private'].includes(info.visibility) ? info.visibility : 'member'
+      f.pinned = info.pinned === 1 ? 1 : 0
+      f.visibility = ['public', 'member', 'private'].includes(info.visibility) ? info.visibility : (isNotice.value ? 'public' : 'member')
       const g = data.gallery || {}
       f.galleryTitle = g.title || ''
       f.galleryDescription = g.description || ''
@@ -97,9 +104,11 @@ async function load() {
       tagsList.value = data.tagsList || []
       albumsList.value = data.albumsList || []
     } else {
-      const [tags, albums] = await Promise.all([api.adminTags(), api.adminAlbums()])
-      tagsList.value = tags || []
-      albumsList.value = albums || []
+      if (!isNotice.value) {
+        const [tags, albums] = await Promise.all([api.adminTags(), api.adminAlbums()])
+        tagsList.value = tags || []
+        albumsList.value = albums || []
+      }
     }
   } catch (e) {
     ElMessage.error(e.message || t('common.loadFailed'))
@@ -112,7 +121,7 @@ async function save(pubStatus) {
   if (!f.title.trim()) { ElMessage.warning(t('article.needTitle')); return }
   saving.value = true
   try {
-    await api.adminArticleSave({
+    const payload = {
       id: f.id || 0,
       title: f.title,
       uri: f.uri,
@@ -127,12 +136,18 @@ async function save(pubStatus) {
       independPage: f.independPage,
       allowComment: f.allowComment,
       visibility: f.visibility,
+      pinned: f.pinned,
       galleryTitle: f.galleryTitle,
       galleryDescription: f.galleryDescription,
       galleryImages: JSON.stringify(f.galleryImages),
-    })
+    }
+    if (isNotice.value) {
+      await api.adminNoticeSave(payload)
+    } else {
+      await api.adminArticleSave(payload)
+    }
     ElMessage.success(t('common.saved'))
-    router.push({ name: 'admin-articles' })
+    router.push({ name: isNotice.value ? 'admin-notices' : 'admin-articles' })
   } catch (e) {
     ElMessage.error(e.message || t('common.saveFailed'))
   } finally {
@@ -186,9 +201,9 @@ onMounted(load)
 </script>
 <template>
   <div class="bar">
-    <h2 class="page-title">{{ isEdit ? $t('article.editTitle') : $t('article.write') }}</h2>
+    <h2 class="page-title">{{ isNotice ? (isEdit ? $t('notice.editTitle') : $t('notice.write')) : (isEdit ? $t('article.editTitle') : $t('article.write')) }}</h2>
     <div>
-      <el-button @click="router.push({ name: 'admin-articles' })">{{ $t('common.back') }}</el-button>
+      <el-button @click="router.push({ name: isNotice ? 'admin-notices' : 'admin-articles' })">{{ $t('common.back') }}</el-button>
       <el-button :loading="saving" @click="save(0)">{{ $t('article.saveDraft') }}</el-button>
       <el-button type="primary" :loading="saving" @click="save(1)">{{ $t('article.publish') }}</el-button>
     </div>
@@ -198,7 +213,11 @@ onMounted(load)
     <el-form-item :label="$t('article.title')">
       <el-input v-model="f.title" :placeholder="$t('article.titlePh')" />
     </el-form-item>
-    <el-form-item :label="$t('article.slug')">
+    <el-form-item v-if="isNotice" :label="$t('notice.pinned')">
+      <el-switch v-model="f.pinned" :active-value="1" :inactive-value="0" />
+      <span class="muted" style="margin-left:10px">{{ $t('notice.pinnedHint') }}</span>
+    </el-form-item>
+    <el-form-item v-if="!isNotice" :label="$t('article.slug')">
       <el-input v-model="f.uri" :placeholder="$t('article.slugPh')" />
     </el-form-item>
 
@@ -234,24 +253,24 @@ onMounted(load)
     <el-form-item :label="$t('article.brief')">
       <el-input v-model="f.describe" type="textarea" :rows="2" :placeholder="$t('article.briefPh')" />
     </el-form-item>
-    <el-form-item :label="$t('article.tags')">
+    <el-form-item v-if="!isNotice" :label="$t('article.tags')">
       <el-select v-model="f.tagIds" multiple filterable :placeholder="$t('article.tagsPh')" style="width:100%">
         <el-option v-for="tag in tagsList" :key="tag.id" :label="tag.tagName" :value="tag.id" />
       </el-select>
     </el-form-item>
-    <el-form-item :label="$t('article.album')">
+    <el-form-item v-if="!isNotice" :label="$t('article.album')">
       <el-select v-model="f.albumId" style="width:100%">
         <el-option :label="$t('article.noAlbum')" :value="-1" />
         <el-option v-for="a in albumsList" :key="a.id" :label="a.albumName" :value="a.id" />
       </el-select>
     </el-form-item>
-    <el-form-item :label="$t('article.keywords')">
+    <el-form-item v-if="!isNotice" :label="$t('article.keywords')">
       <el-input v-model="f.keywords" :placeholder="$t('article.keywordsPh')" />
     </el-form-item>
     <el-form-item :label="$t('article.headimage')">
       <el-input v-model="f.headimage" :placeholder="$t('article.headimagePh')" />
     </el-form-item>
-    <el-form-item :label="$t('article.gallery')">
+    <el-form-item v-if="!isNotice" :label="$t('article.gallery')">
       <div class="gallery-editor">
         <el-input v-model="f.galleryTitle" :placeholder="$t('article.galleryTitlePh')" />
         <el-input v-model="f.galleryDescription" type="textarea" :rows="2" :placeholder="$t('article.galleryDescPh')" style="margin-top:8px" />
@@ -270,7 +289,7 @@ onMounted(load)
         </div>
       </div>
     </el-form-item>
-    <el-form-item :label="$t('article.independPage')">
+    <el-form-item v-if="!isNotice" :label="$t('article.independPage')">
       <el-switch v-model="f.independPage" :active-value="1" :inactive-value="0" />
       <span class="muted" style="margin-left:10px">{{ $t('article.independHint') }}</span>
     </el-form-item>
@@ -280,7 +299,7 @@ onMounted(load)
         <el-radio value="public">{{ $t('article.visibilityPublic') }}</el-radio>
         <el-radio value="private">{{ $t('article.visibilityPrivate') }}</el-radio>
       </el-radio-group>
-      <span class="muted" style="margin-left:10px">{{ $t('article.visibilityHint') }}</span>
+      <span class="muted" style="margin-left:10px">{{ isNotice ? $t('notice.visibilityHint') : $t('article.visibilityHint') }}</span>
     </el-form-item>
     <el-form-item :label="$t('article.allowComment')">
       <el-switch v-model="f.allowComment" :active-value="1" :inactive-value="0" />

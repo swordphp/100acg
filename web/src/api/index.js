@@ -52,6 +52,7 @@ export const api = {
 
   // ---- 读者端公开接口 ----
   siteInfo: () => call(http.get('/api/siteinfo')),
+  pubNotices: (page = 1) => call(http.get(`/api/notices/${page}`)),
   pubArticleList: (page = 1) => call(http.get(`/api/article/list/${page}`)),
   pubFeed: (page = 1) => call(http.get(`/api/feed/${page}`)),
   pubArticleInfo: (id) => call(http.get(`/api/article/info/${id}`)),
@@ -116,6 +117,13 @@ export const api = {
   adminArticleEdit: (id) => call(http.get(`/admin/api/article/${id}`)),
   adminArticleSave: (data) => call(http.post('/admin/api/article/save', form(data))),
   adminArticleRemove: (id) => call(http.post('/admin/api/article/remove', form({ id }))),
+
+  // ---- 管理端:公告(仅管理员) ----
+  adminNotices: (params) => call(http.get('/admin/api/notices', { params })),
+  adminNoticeEdit: (id) => call(http.get(`/admin/api/notice/${id}`)),
+  adminNoticeSave: (data) => call(http.post('/admin/api/notice/save', form(data))),
+  adminNoticeRemove: (id) => call(http.post('/admin/api/notice/remove', form({ id }))),
+  adminNoticePin: (id, pinned) => call(http.post('/admin/api/notice/pin', form({ id, pinned }))),
 
   // ---- 管理端:图集 ----
   adminGalleries: () => call(http.get('/admin/api/galleries')),

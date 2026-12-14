@@ -93,6 +93,9 @@ func Connect(webConf map[string]string) error {
 	//兼容旧库:早期文章没有 visibility 字段,统一迁移为「仅社团成员可见」
 	(Article{}).MigrateVisibility()
 
+	//兼容旧库:早期文章没有 articleType 字段,统一迁移为普通文章
+	(Article{}).MigrateArticleType()
+
 	//首次运行(无任何用户)时,按配置创建一个默认管理员,方便开箱即用
 	SeedAdmin(webConf)
 

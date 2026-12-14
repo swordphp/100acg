@@ -2,6 +2,7 @@ export default {
   lang: { zh: '中文', en: 'English', label: 'Language' },
   nav: {
     home: 'Home',
+    notices: 'Notices',
     activities: 'Events',
     galleries: 'Galleries',
     albums: 'Collections',
@@ -424,6 +425,7 @@ export default {
     menu: {
       dashboard: 'Dashboard',
       articles: 'Articles',
+      notices: 'Notices',
       tags: 'Tags',
       albums: 'Collections',
       galleries: 'Galleries',
@@ -581,5 +583,22 @@ export default {
     newPh: 'New tag name',
     needName: 'Please enter a tag name',
     confirmDel: 'Delete tag "{name}"?',
+  },
+  notice: {
+    readerTitle: 'Notices',
+    listTitle: 'Notices',
+    write: 'New notice',
+    editTitle: 'Edit notice',
+    title: 'Title',
+    pinned: 'Pinned',
+    visibilityHint: 'Notices are public by default; choose members or private to restrict who can read them',
+    pinnedHint: 'Pinned notices are shown first in the list',
+    top: 'Pinned',
+    empty: 'No notices yet.',
+    back: '« All notices',
+    notFound: 'Notice not found or not visible to you.',
+    confirmDel: 'Delete notice "{title}"?',
+    pinnedDone: 'Pinned',
+    unpinnedDone: 'Unpinned',
   },
 }
