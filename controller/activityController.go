@@ -14,12 +14,22 @@ import (
 // 管理端:活动(时间轴)的增删改查
 
 func (ctrl AdminApiController) Activities(c *gin.Context) {
-	rows, err := new(Activity).GetActivities()
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if page < 1 {
+		page = 1
+	}
+	const perPage = 20
+	rows, err := new(Activity).GetActivitiesPage(page, perPage)
 	if err != nil {
 		respFail(c, errCodeServer, "get activities error")
 		return
 	}
-	respOK(c, rows)
+	total, err := new(Activity).GetActivitiesTotal()
+	if err != nil {
+		respFail(c, errCodeServer, "get activities error")
+		return
+	}
+	respOK(c, gin.H{"list": rows, "total": total, "page": page, "pageSize": perPage})
 }
 
 func (ctrl AdminApiController) ActivitySave(c *gin.Context) {

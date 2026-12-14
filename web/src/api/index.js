@@ -129,12 +129,12 @@ export const api = {
   adminTagRemove: (id) => call(http.post('/admin/api/tag/remove', form({ id }))),
 
   // ---- 管理端:专辑 ----
-  adminAlbums: () => call(http.get('/admin/api/albums')),
+  adminAlbums: (params) => call(http.get('/admin/api/albums', { params })),
   adminAlbum: (id) => call(http.get(`/admin/api/album/${id}`)),
   adminAlbumSave: (data) => call(http.post('/admin/api/album/save', form(data))),
 
   // ---- 管理端:活动 ----
-  adminActivities: () => call(http.get('/admin/api/activities')),
+  adminActivities: (params) => call(http.get('/admin/api/activities', { params })),
   adminActivitySave: (data) => call(http.post('/admin/api/activity/save', form(data))),
   adminActivityRemove: (id) => call(http.post('/admin/api/activity/remove', form({ id }))),
 

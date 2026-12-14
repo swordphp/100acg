@@ -7,19 +7,30 @@ import api from '@/api'
 const { t } = useI18n()
 const albums = ref([])
 const loading = ref(false)
+const total = ref(0)
+const page = ref(1)
+const pageSize = 20
 const dialog = ref(false)
 const saving = ref(false)
 const form = reactive({ id: 0, albumName: '', isPublic: 1 })
 
-async function load() {
+async function load(p = page.value) {
   loading.value = true
   try {
-    albums.value = (await api.adminAlbums()) || []
+    const data = await api.adminAlbums({ page: p })
+    albums.value = (data && data.list) || []
+    total.value = (data && data.total) || 0
+    page.value = p
   } catch (e) {
     ElMessage.error(e.message || t('common.loadFailed'))
   } finally {
     loading.value = false
   }
+}
+
+async function reload() {
+  await load(page.value)
+  if (!albums.value.length && page.value > 1) await load(page.value - 1)
 }
 
 function openCreate() {
@@ -39,7 +50,7 @@ async function submit() {
     await api.adminAlbumSave({ id: form.id, albumName: form.albumName, isPublic: form.isPublic })
     ElMessage.success(t('common.saved'))
     dialog.value = false
-    load()
+    reload()
   } catch (e) {
     ElMessage.error(e.message || t('common.saveFailed'))
   } finally {
@@ -74,6 +85,16 @@ onMounted(load)
     </el-table-column>
   </el-table>
 
+  <el-pagination
+    v-if="total > pageSize"
+    class="pager"
+    layout="total, prev, pager, next"
+    :total="total"
+    :page-size="pageSize"
+    :current-page="page"
+    @current-change="load"
+  />
+
   <el-dialog v-model="dialog" :title="form.id ? $t('album.editTitle') : $t('album.createTitle')" width="420px">
     <el-form label-width="80px">
       <el-form-item :label="$t('common.name')">
@@ -93,4 +114,5 @@ onMounted(load)
 <style scoped>
 .bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .page-title { margin: 0; font-size: 20px; }
+.pager { margin-top: 16px; justify-content: flex-end; }
 </style>

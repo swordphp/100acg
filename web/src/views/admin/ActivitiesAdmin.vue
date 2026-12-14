@@ -7,6 +7,9 @@ import { fmtDate } from '@/utils/format'
 
 const rows = ref([])
 const loading = ref(false)
+const total = ref(0)
+const page = ref(1)
+const pageSize = 20
 const dialog = ref(false)
 const saving = ref(false)
 const uploading = ref(false)
@@ -15,15 +18,23 @@ const form = reactive({
   mode: 'work', status: 'normal', startTime: '', endTime: '', signupStart: '', signupEnd: '', submitEnd: '', voteEnd: '',
 })
 
-async function load() {
+async function load(p = page.value) {
   loading.value = true
   try {
-    rows.value = (await api.adminActivities()) || []
+    const data = await api.adminActivities({ page: p })
+    rows.value = (data && data.list) || []
+    total.value = (data && data.total) || 0
+    page.value = p
   } catch (e) {
     ElMessage.error(e.message || '加载失败')
   } finally {
     loading.value = false
   }
+}
+
+async function reload() {
+  await load(page.value)
+  if (!rows.value.length && page.value > 1) await load(page.value - 1)
 }
 
 function toInputTime(iso) {
@@ -123,7 +134,7 @@ async function submit() {
     await api.adminActivitySave(form)
     ElMessage.success('已保存')
     dialog.value = false
-    load()
+    reload()
   } catch (e) {
     ElMessage.error(e.message || '保存失败')
   } finally {
@@ -140,7 +151,7 @@ async function remove(row) {
   try {
     await api.adminActivityRemove(row.id)
     ElMessage.success('已删除')
-    load()
+    reload()
   } catch (e) {
     ElMessage.error(e.message || '删除失败')
   }
@@ -196,6 +207,16 @@ onMounted(load)
       </template>
     </el-table-column>
   </el-table>
+
+  <el-pagination
+    v-if="total > pageSize"
+    class="pager"
+    layout="total, prev, pager, next"
+    :total="total"
+    :page-size="pageSize"
+    :current-page="page"
+    @current-change="load"
+  />
 
   <el-dialog v-model="dialog" :title="form.id ? '编辑活动' : '新建活动'" width="860px" top="4vh">
     <el-form label-width="90px">
@@ -324,6 +345,7 @@ onMounted(load)
 <style scoped>
 .bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .page-title { margin: 0; font-size: 20px; }
+.pager { margin-top: 16px; justify-content: flex-end; }
 .date-node { display: flex; gap: 6px; font-size: 12px; line-height: 1.7; color: #606266; white-space: nowrap; }
 .date-key { flex: 0 0 28px; color: #909399; }
 </style>

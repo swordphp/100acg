@@ -18,8 +18,13 @@ var CAlbums AlbumsController
  * Albums 返回专辑列表。
  */
 func (ctrl AlbumsController) Albums(c *gin.Context) {
-    albums, _ := new(Album).GetAlbumList(1)
-    respOK(c, albums)
+    page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+    if page < 1 {
+        page = 1
+    }
+    albums, _ := new(Album).GetAlbumList(page)
+    total, _ := new(Album).GetAlbumTotal()
+    respOK(c, gin.H{"list": albums, "total": total, "page": page, "pageSize": 20})
 }
 
 /**

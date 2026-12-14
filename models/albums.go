@@ -35,10 +35,10 @@ func (Album) TableName() string {
  * return: error
  */
 func (Album) GetAlbumList(page int) (rows []Album,err error) {
-    query := ConnInstance.Preload("AuthorInfo")
+    query := ConnInstance.Preload("AuthorInfo").Order("createTime DESC, id DESC")
     if page >= 0 {
         // page<0 表示取全部(供文章编辑页的专辑下拉使用)
-        perPage := 10
+        perPage := 20
         limitStart := 0
         if page > 1 {
             limitStart = (page-1) *perPage
@@ -48,6 +48,15 @@ func (Album) GetAlbumList(page int) (rows []Album,err error) {
     err = query.Find(&rows).Error
     if err != nil {
         Logf("get album list err","%v",page)
+    }
+    return
+}
+
+// GetAlbumTotal 专辑总数,供后台分页使用。
+func (Album) GetAlbumTotal() (total int64, err error) {
+    err = ConnInstance.Model(&Album{}).Count(&total).Error
+    if err != nil {
+        Logf("count album err", "%v", err)
     }
     return
 }

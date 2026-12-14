@@ -93,7 +93,7 @@ onMounted(() => load(1))
   <el-pagination
     v-if="total > pageSize"
     class="pager"
-    layout="prev, pager, next"
+    layout="total, prev, pager, next"
     :total="total"
     :page-size="pageSize"
     :current-page="page"

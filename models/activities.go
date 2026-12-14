@@ -126,6 +126,31 @@ func (model Activity) GetActivities() (rows []Activity, err error) {
 	return
 }
 
+// GetActivitiesPage 后台分页:按活动时间倒序取一页。
+func (Activity) GetActivitiesPage(page, perPage int) (rows []Activity, err error) {
+	if page < 1 {
+		page = 1
+	}
+	if perPage <= 0 {
+		perPage = 20
+	}
+	err = ConnInstance.Model(&Activity{}).Order("startTime DESC, id DESC").
+		Offset((page - 1) * perPage).Limit(perPage).Find(&rows).Error
+	if err != nil {
+		Logf("get activities page err", "%v", err)
+	}
+	return
+}
+
+// GetActivitiesTotal 活动总数,供后台分页使用。
+func (Activity) GetActivitiesTotal() (total int64, err error) {
+	err = ConnInstance.Model(&Activity{}).Count(&total).Error
+	if err != nil {
+		Logf("count activities err", "%v", err)
+	}
+	return
+}
+
 // GetActivityById 按主键获取单个活动
 func (model Activity) GetActivityById(id int) (row Activity, err error) {
 	err = ConnInstance.Model(&model).First(&row, id).Error
