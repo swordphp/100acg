@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	lib "happyblog/library"
@@ -35,8 +37,13 @@ func main() {
 	worksPath := flag.String("works", "works.json", "works metadata json")
 	votesPath := flag.String("votes", "", "update baseVotes from json (author/title/baseVotes)")
 	contentOnly := flag.Bool("content-only", false, "only refresh the activity markdown content")
-	cover := flag.String("cover", "/assets/uploads/activity/2020-track/cover.webp", "activity cover url")
+	uploadDir := flag.String("upload-dir", "", "upload this dir's webp files to qiniu and point covers at the CDN")
+	coverBase := flag.String("cover-base", "https://cdn.100acg.cc/activity/2020-track/", "cover url prefix for imported works")
+	cover := flag.String("cover", "", "activity cover url (default cover-base + cover.webp)")
 	flag.Parse()
+	if *cover == "" {
+		*cover = *coverBase + "cover.webp"
+	}
 
 	conf, err := lib.LoadConfig()
 	if err != nil {
@@ -50,6 +57,62 @@ func main() {
 	models.ConnInstance.Where("title = ?", activityTitle).First(&activity)
 	if activity.Id == 0 {
 		log.Fatalf("activity %q not found", activityTitle)
+	}
+
+	// 把本地 webp 传到七牛,并把活动/作品封面改成 CDN 地址。
+	if *uploadDir != "" {
+		localConf := make(map[string]string, len(conf))
+		for k, v := range conf {
+			localConf[k] = v
+		}
+		// 迁移图片的 key 直接用 activity/2020-track/<file>,不加用户配置的前缀。
+		localConf["qiniuoss.pathto"] = ""
+		lib.ConfigureStorage(localConf)
+		if !lib.QiNiuUploader.Configured() {
+			log.Fatalf("qiniu is not configured")
+		}
+		base := localConf["fileviewurlpre"]
+		if base == "" {
+			log.Fatalf("fileviewurlpre is empty, cannot build CDN urls")
+		}
+		if !strings.HasSuffix(base, "/") {
+			base += "/"
+		}
+
+		uploadOne := func(name string) string {
+			data, err := os.ReadFile(filepath.Join(*uploadDir, name))
+			if err != nil {
+				log.Fatalf("read %s: %v", name, err)
+			}
+			key, err := lib.QiNiuUploader.UpLoadFile("activity/2020-track/"+name, data, int64(len(data)))
+			if err != nil {
+				log.Fatalf("upload %s: %v", name, err)
+			}
+			return base + key
+		}
+
+		coverURL := uploadOne("cover.webp")
+		if err := models.ConnInstance.Model(&models.Activity{}).
+			Where("id = ?", activity.Id).
+			Update("cover", coverURL).Error; err != nil {
+			log.Fatalf("update activity cover: %v", err)
+		}
+
+		var works []models.ActivityWork
+		if err := models.ConnInstance.Where("activityId = ? AND userId < 0", activity.Id).Find(&works).Error; err != nil {
+			log.Fatalf("list works: %v", err)
+		}
+		for _, w := range works {
+			name := filepath.Base(w.Cover)
+			url := uploadOne(name)
+			if err := models.ConnInstance.Model(&models.ActivityWork{}).
+				Where("id = ?", w.Id).
+				Update("cover", url).Error; err != nil {
+				log.Fatalf("update work cover %d: %v", w.Id, err)
+			}
+		}
+		fmt.Printf("uploaded cover + %d work images to %s\n", len(works), base)
+		return
 	}
 
 	// 只刷新活动正文,不动作品。
@@ -158,7 +221,7 @@ func main() {
 			AuthorName: s.Author,
 			BaseVotes:  s.BaseVotes,
 			Title:      s.Title,
-			Cover:      "/assets/uploads/activity/2020-track/" + s.File,
+			Cover:      *coverBase + s.File,
 			Content:    s.Content,
 			CreateTime: created,
 			UpdateTime: created,

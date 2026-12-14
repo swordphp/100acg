@@ -318,7 +318,8 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 4. 每件作品有独立落地页 `/activity-work/:id`,便于分享。
 5. 历史活动迁移:作品可用 `authorName` 直接展示作者姓名(不要求站点账号),
    `baseVotes` 记录迁移前的票数,展示时与站内投票相加;导入作品使用负 `userId`,
-   避免与成员作品争用「每人一件」的唯一键。
+   避免与成员作品争用「每人一件」的唯一键。迁移作品的封面图上传七牛,
+   以 CDN 地址保存。
 
 时间字段:`signupStart`(留空取创建时间)、`signupEnd`(留空取活动开始)、`submitEnd`/`voteEnd`
 (仅 work,按 7 天兜底)、`startTime`、`endTime`(simple 的活动结束,留空等于开始)。
