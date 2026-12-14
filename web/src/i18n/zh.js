@@ -275,7 +275,7 @@ export default {
     passwordChanged: '密码已修改',
     changeFailed: '修改失败',
     myArticles: '我的文章',
-    write: '年级大了就是爱感性',
+    write: '年纪大了就是爱感性',
     published: '已发布',
     draft: '草稿',
     visibilityPublic: '公开',
