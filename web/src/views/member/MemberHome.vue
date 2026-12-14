@@ -300,6 +300,10 @@ async function copyInvite(code) {
       <div class="member-sub">{{ auth.user && auth.user.accountEmail }}</div>
       <div v-if="profile.tagline" class="member-sub">「{{ profile.tagline }}」</div>
     </div>
+    <div class="member-tools">
+      <router-link to="/member/galleries" class="btn small">{{ $t('memberGallery.title') }}</router-link>
+      <router-link to="/member/new" class="btn small primary">{{ $t('memberArea.write') }}</router-link>
+    </div>
   </div>
 
   <div class="profile-layout">
@@ -453,6 +457,12 @@ async function copyInvite(code) {
 </template>
 
 <style scoped>
+.member-tools {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .profile-layout {
   display: grid;
   grid-template-columns: 172px minmax(0, 1fr);
@@ -483,6 +493,8 @@ async function copyInvite(code) {
 .profile-content .panel { scroll-margin-top: 96px; }
 .profile-content .panel:last-child { margin-bottom: 0; }
 @media (max-width: 720px) {
+  .member-head { flex-wrap: wrap; }
+  .member-tools { margin-left: 0; width: 100%; }
   .profile-layout { grid-template-columns: 1fr; gap: 14px; }
   .profile-anchor {
     position: sticky;

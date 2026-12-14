@@ -1,24 +1,19 @@
 <script setup>
-import { reactive, ref, onMounted } from 'vue'
+import { reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { useSiteStore } from '@/stores/site'
-import LangSwitch from '@/components/LangSwitch.vue'
-import ThemeSwitch from '@/components/ThemeSwitch.vue'
-import logoUrl from '@/assets/logo.png'
+import SiteHeader from '@/components/SiteHeader.vue'
+import SiteFooter from '@/components/SiteFooter.vue'
 
 const router = useRouter()
 const route = useRoute()
 const { t } = useI18n()
 const auth = useAuthStore()
-const site = useSiteStore()
 
 const f = reactive({ email: '', password: '' })
 const loading = ref(false)
 const err = ref('')
-
-onMounted(() => site.load())
 
 async function submit() {
   err.value = ''
@@ -46,17 +41,7 @@ async function submit() {
 
 <template>
   <div class="reader-layout">
-    <header class="site-header">
-      <div class="container bar">
-        <router-link class="brand" to="/">
-          <img class="brand-logo" :src="logoUrl" :alt="site.sitename" />
-        </router-link>
-        <div class="nav-right">
-          <ThemeSwitch />
-          <LangSwitch />
-        </div>
-      </div>
-    </header>
+    <SiteHeader />
 
     <main class="main">
       <div class="auth-wrap">
@@ -81,5 +66,7 @@ async function submit() {
         </div>
       </div>
     </main>
+
+    <SiteFooter />
   </div>
 </template>

@@ -276,7 +276,7 @@ export default {
     passwordChanged: 'Password changed',
     changeFailed: 'Change failed',
     myArticles: 'My posts',
-    write: 'Say a few words',
+    write: 'The older I get, the more sentimental I become',
     published: 'Published',
     draft: 'Draft',
     visibilityPublic: 'Public',
