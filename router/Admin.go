@@ -62,6 +62,7 @@ func AdminRouter(router *gin.Engine) {
 
 		//用户
 		api.GET("/users", CUsers.Users)
+		api.POST("/user/create", CUsers.UserCreate)
 		api.POST("/user/role", CAdminApi.UserRole)
 		api.POST("/user/remove", CAdminApi.UserRemove)
 

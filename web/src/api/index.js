@@ -119,6 +119,7 @@ export const api = {
 
   // ---- 管理端:用户 / 设置 ----
   adminUsers: () => call(http.get('/admin/api/users')),
+  adminUserCreate: (data) => call(http.post('/admin/api/user/create', form(data))),
   adminUserRole: (id, role) => call(http.post('/admin/api/user/role', form({ id, role }))),
   adminUserRemove: (id) => call(http.post('/admin/api/user/remove', form({ id }))),
   adminSiteConfig: () => call(http.get('/admin/api/siteconfig')),

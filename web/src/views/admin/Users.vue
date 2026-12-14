@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '@/api'
@@ -10,6 +10,9 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const users = ref([])
 const loading = ref(false)
+const createOpen = ref(false)
+const creating = ref(false)
+const createForm = reactive({ email: '', password: '', nickname: '', role: 'member' })
 
 async function load() {
   loading.value = true
@@ -46,10 +49,48 @@ async function removeUser(row) {
     ElMessage.error(e.message || t('common.delFailed'))
   }
 }
+
+function openCreate() {
+  createForm.email = ''
+  createForm.password = ''
+  createForm.nickname = ''
+  createForm.role = 'member'
+  createOpen.value = true
+}
+
+async function submitCreate() {
+  if (!createForm.email.trim()) {
+    ElMessage.warning(t('user.emailPh'))
+    return
+  }
+  if ((createForm.password || '').length < 6) {
+    ElMessage.warning(t('user.passwordPh'))
+    return
+  }
+  creating.value = true
+  try {
+    await api.adminUserCreate({
+      email: createForm.email.trim(),
+      password: createForm.password,
+      nickname: createForm.nickname.trim(),
+      role: createForm.role,
+    })
+    ElMessage.success(t('user.created'))
+    createOpen.value = false
+    load()
+  } catch (e) {
+    ElMessage.error(e.message || t('common.saveFailed'))
+  } finally {
+    creating.value = false
+  }
+}
 </script>
 
 <template>
-  <h2 class="page-title">{{ $t('user.title') }}</h2>
+  <div class="page-head">
+    <h2 class="page-title">{{ $t('user.title') }}</h2>
+    <el-button type="primary" @click="openCreate">{{ $t('user.create') }}</el-button>
+  </div>
   <el-table :data="users" v-loading="loading" border stripe>
     <el-table-column prop="id" :label="$t('common.id')" width="70" />
     <el-table-column prop="nickName" :label="$t('user.nickname')" min-width="130" />
@@ -77,8 +118,33 @@ async function removeUser(row) {
       </template>
     </el-table-column>
   </el-table>
+
+  <el-dialog v-model="createOpen" :title="$t('user.createTitle')" width="440px">
+    <el-form label-width="80px">
+      <el-form-item :label="$t('user.email')">
+        <el-input v-model="createForm.email" :placeholder="$t('user.emailPh')" />
+      </el-form-item>
+      <el-form-item :label="$t('user.password')">
+        <el-input v-model="createForm.password" type="password" show-password :placeholder="$t('user.passwordPh')" />
+      </el-form-item>
+      <el-form-item :label="$t('user.nickname')">
+        <el-input v-model="createForm.nickname" :placeholder="$t('user.nicknamePh')" />
+      </el-form-item>
+      <el-form-item :label="$t('user.role')">
+        <el-select v-model="createForm.role" style="width:100%">
+          <el-option :label="$t('user.roleMember')" value="member" />
+          <el-option :label="$t('user.roleAdmin')" value="admin" />
+        </el-select>
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="createOpen = false">{{ $t('common.cancel') }}</el-button>
+      <el-button type="primary" :loading="creating" @click="submitCreate">{{ $t('user.create') }}</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <style scoped>
-.page-title { margin: 0 0 16px; font-size: 20px; }
+.page-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 16px; }
+.page-title { margin: 0; font-size: 20px; }
 </style>
