@@ -76,6 +76,7 @@ func (ctrl UserController) UserCreate(c *gin.Context) {
         AccountPassword: hashed,
         NickName:        nickname,
         Role:            role,
+        EmailVerify:     1,
     })
     if err != nil {
         respFail(c, errCodeServer, "创建用户失败: "+err.Error())
