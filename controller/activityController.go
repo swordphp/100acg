@@ -294,6 +294,18 @@ func buildActivityList(rows []Activity, now time.Time) []activityListView {
 }
 
 func activityWorkToView(row ActivityWork, votes int64) activityWorkView {
+	author := activityAuthorView{
+		Id:           row.UserId,
+		NickName:     row.UserInfo.NickName,
+		HeadImageUri: row.UserInfo.HeadImageUri,
+	}
+	// 历史活动作品没有站点账号,直接使用迁移时记录的作者姓名。
+	if row.AuthorName != "" {
+		author = activityAuthorView{Id: 0, NickName: row.AuthorName}
+	}
+	if row.BaseVotes > 0 {
+		votes += int64(row.BaseVotes)
+	}
 	return activityWorkView{
 		Id:         row.Id,
 		Title:      row.Title,
@@ -302,12 +314,8 @@ func activityWorkToView(row ActivityWork, votes int64) activityWorkView {
 		Content:    row.Content,
 		CreateTime: row.CreateTime,
 		UpdateTime: row.UpdateTime,
-		Author: activityAuthorView{
-			Id:           row.UserId,
-			NickName:     row.UserInfo.NickName,
-			HeadImageUri: row.UserInfo.HeadImageUri,
-		},
-		Votes: votes,
+		Author:     author,
+		Votes:      votes,
 	}
 }
 

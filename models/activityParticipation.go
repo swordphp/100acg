@@ -22,11 +22,15 @@ func (ActivitySignup) TableName() string {
 }
 
 // ActivityWork 活动作品。每个成员在同一活动下只能提交一件作品。
+// AuthorName/BaseVotes 供历史活动迁移使用:作者不是站点账号时直接展示姓名,
+// BaseVotes 记录迁移前已获得的票数(与站内投票相加后展示)。
 type ActivityWork struct {
 	Id         int       `gorm:"primaryKey" json:"id"`
 	ActivityId int       `gorm:"column:activityId;uniqueIndex:uk_activity_work;index:idx_work_activity" json:"activityId"`
 	UserId     int       `gorm:"column:userId;uniqueIndex:uk_activity_work;index:idx_work_user" json:"-"`
 	UserInfo   User      `gorm:"foreignKey:UserId;references:Id" json:"userInfo"`
+	AuthorName string    `gorm:"column:authorName;size:100" json:"authorName"`
+	BaseVotes  int       `gorm:"column:baseVotes;default:0" json:"baseVotes"`
 	Title      string    `gorm:"column:title;size:200" json:"title"`
 	Cover      string    `gorm:"column:cover;size:500" json:"cover"`
 	Link       string    `gorm:"column:link;size:500" json:"link"`

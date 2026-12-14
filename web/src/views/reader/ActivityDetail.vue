@@ -398,9 +398,12 @@ onUnmounted(() => {
               <span v-if="winnerId === w.id" class="winner-badge">🏆 {{ $t('reader.activity.winner') }}</span>
               <span v-else-if="isOwn(w)" class="own-mark">{{ $t('reader.activity.ownWork') }}</span>
               <span v-else></span>
-              <router-link v-if="!auth.isLoggedIn()" class="btn small" :to="loginLink">
+              <router-link v-if="!auth.isLoggedIn() && phase === 'vote'" class="btn small" :to="loginLink">
                 {{ $t('reader.activity.loginToVote') }}
               </router-link>
+              <span v-else-if="!auth.isLoggedIn()" class="muted own-mark">
+                {{ phase === 'ended' ? $t('reader.activity.voteClosed') : $t('reader.activity.voteNotOpen') }}
+              </span>
               <button
                 v-else-if="!isOwn(w)"
                 class="btn small"

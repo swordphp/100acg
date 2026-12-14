@@ -207,7 +207,9 @@ CREATE TABLE `happyblog_tblActivitySignup` (
 CREATE TABLE `happyblog_tblActivityWork` (
   `id` int(10) NOT NULL AUTO_INCREMENT,
   `activityId` int(10) NOT NULL,
-  `userId` int(10) NOT NULL COMMENT 'one work per member per activity',
+  `userId` int(10) NOT NULL COMMENT 'one work per member per activity; negative ids mark imported historical works',
+  `authorName` varchar(100) DEFAULT NULL COMMENT 'display name for imported historical works',
+  `baseVotes` int(10) NOT NULL DEFAULT 0 COMMENT 'votes carried over from historical activities',
   `title` varchar(200) NOT NULL,
   `cover` varchar(500) DEFAULT NULL,
   `link` varchar(500) DEFAULT NULL,
