@@ -151,7 +151,7 @@ onMounted(() => load(1))
       </template>
     </el-table-column>
     <el-table-column :label="$t('work.author')" width="120">
-      <template #default="{ row }">{{ row.authorInfo && row.authorInfo.nickName }}</template>
+      <template #default="{ row }">{{ row.authorName || (row.authorInfo && row.authorInfo.nickName) }}</template>
     </el-table-column>
     <el-table-column :label="$t('work.type')" width="90">
       <template #default="{ row }">{{ $t(typeLabel(row.type)) }}</template>
@@ -189,7 +189,7 @@ onMounted(() => load(1))
       <div class="preview-head">
         <h3>{{ preview.title }}</h3>
         <div class="muted">
-          {{ preview.authorInfo && preview.authorInfo.nickName }} · {{ fmtDate(preview.createTime, true) }}
+          {{ preview.authorName || (preview.authorInfo && preview.authorInfo.nickName) }} · {{ fmtDate(preview.createTime, true) }}
           · {{ $t(typeLabel(preview.type)) }}
         </div>
         <div class="muted" v-if="preview.reviewNote">{{ $t('work.reviewNote') }}:{{ preview.reviewNote }}</div>

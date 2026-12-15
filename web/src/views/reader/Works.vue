@@ -75,7 +75,7 @@ onMounted(() => {
         <div class="work-body">
           <h3>{{ w.title }}</h3>
           <div class="work-meta">
-            {{ (w.authorInfo && w.authorInfo.nickName) || $t('work.anonymous') }} · {{ fmtDate(w.createTime) }}
+            {{ w.authorName || (w.authorInfo && w.authorInfo.nickName) || $t('work.anonymous') }} · {{ fmtDate(w.createTime) }}
           </div>
         </div>
       </router-link>

@@ -50,22 +50,24 @@ func NormalizeWorkStatus(v string) string {
 
 // Work 社员投稿作品。成员提交后进入待审核,管理员通过后才在作品专区展示。
 type Work struct {
-	Id          int        `gorm:"primaryKey" json:"id"`
-	Title       string     `gorm:"column:title;size:200" json:"title"`
-	Type        string     `gorm:"column:type;size:16;default:images;index" json:"type"`
-	Description string     `gorm:"column:description;type:text" json:"description"`
-	Cover       string     `gorm:"column:cover;size:512" json:"cover"`
-	AudioUrl    string     `gorm:"column:audioUrl;size:512" json:"audioUrl"`
-	VideoUrl    string     `gorm:"column:videoUrl;size:512" json:"videoUrl"`
-	Images      []string   `gorm:"column:images;serializer:json" json:"images"`
-	AuthorId    int        `gorm:"column:authorId;index" json:"-"`
-	AuthorInfo  *User      `gorm:"foreignKey:AuthorId;references:Id" json:"authorInfo,omitempty"`
-	Status      string     `gorm:"column:status;size:16;default:pending;index" json:"status"`
-	ReviewNote  string     `gorm:"column:reviewNote;size:500" json:"reviewNote"`
-	ReviewerId  int        `gorm:"column:reviewerId" json:"-"`
-	ReviewTime  *time.Time `gorm:"column:reviewTime" json:"reviewTime"`
-	CreateTime  time.Time  `gorm:"column:createTime" json:"createTime"`
-	UpdateTime  time.Time  `gorm:"column:updateTime" json:"updateTime"`
+	Id          int      `gorm:"primaryKey" json:"id"`
+	Title       string   `gorm:"column:title;size:200" json:"title"`
+	Type        string   `gorm:"column:type;size:16;default:images;index" json:"type"`
+	Description string   `gorm:"column:description;type:text" json:"description"`
+	Cover       string   `gorm:"column:cover;size:512" json:"cover"`
+	AudioUrl    string   `gorm:"column:audioUrl;size:512" json:"audioUrl"`
+	VideoUrl    string   `gorm:"column:videoUrl;size:512" json:"videoUrl"`
+	Images      []string `gorm:"column:images;serializer:json" json:"images"`
+	AuthorId    int      `gorm:"column:authorId;index" json:"-"`
+	// 历史作品作者没有站点账号,直接记录姓名
+	AuthorName string     `gorm:"column:authorName;size:64" json:"authorName"`
+	AuthorInfo *User      `gorm:"foreignKey:AuthorId;references:Id" json:"authorInfo,omitempty"`
+	Status     string     `gorm:"column:status;size:16;default:pending;index" json:"status"`
+	ReviewNote string     `gorm:"column:reviewNote;size:500" json:"reviewNote"`
+	ReviewerId int        `gorm:"column:reviewerId" json:"-"`
+	ReviewTime *time.Time `gorm:"column:reviewTime" json:"reviewTime"`
+	CreateTime time.Time  `gorm:"column:createTime" json:"createTime"`
+	UpdateTime time.Time  `gorm:"column:updateTime" json:"updateTime"`
 	// 以下字段由视频链接解析得到,仅用于接口返回,不落库
 	VideoPlatform string `gorm:"-" json:"videoPlatform,omitempty"`
 	VideoEmbed    string `gorm:"-" json:"videoEmbed,omitempty"`

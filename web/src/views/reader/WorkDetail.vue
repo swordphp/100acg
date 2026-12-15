@@ -50,7 +50,7 @@ onMounted(() => load(props.id))
       <span class="type-pill">{{ $t(typeLabel) }}</span>
       <h1>{{ work.title }}</h1>
       <div class="post-meta">
-        {{ (work.authorInfo && work.authorInfo.nickName) || $t('work.anonymous') }} · {{ fmtDate(work.createTime, true) }}
+        {{ work.authorName || (work.authorInfo && work.authorInfo.nickName) || $t('work.anonymous') }} · {{ fmtDate(work.createTime, true) }}
       </div>
     </div>
 
