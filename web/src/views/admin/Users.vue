@@ -37,6 +37,22 @@ async function changeRole(row, role) {
   }
 }
 
+async function resetPassword(row) {
+  try {
+    await ElMessageBox.confirm(
+      t('user.resetConfirm', { name: row.nickName || row.accountEmail }),
+      t('common.confirmTitle'),
+      { type: 'warning', confirmButtonText: t('user.resetPassword'), cancelButtonText: t('common.cancel') }
+    )
+  } catch (e) { return }
+  try {
+    await api.adminUserResetPassword(row.id)
+    ElMessage.success(t('user.resetDone'))
+  } catch (e) {
+    ElMessage.error(e.message || t('common.saveFailed'))
+  }
+}
+
 async function removeUser(row) {
   try {
     await ElMessageBox.confirm(`删除用户「${row.nickName}」?`, t('common.confirmTitle'), { type: 'warning' })
@@ -106,8 +122,9 @@ async function submitCreate() {
     <el-table-column :label="$t('user.registerTime')" width="170">
       <template #default="{ row }">{{ fmtDate(row.createTime, true) }}</template>
     </el-table-column>
-    <el-table-column :label="$t('common.operate')" width="120">
+    <el-table-column :label="$t('common.operate')" width="210">
       <template #default="{ row }">
+        <el-button type="warning" plain size="small" @click="resetPassword(row)">{{ $t('user.resetPassword') }}</el-button>
         <el-button
           type="danger"
           plain

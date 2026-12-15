@@ -166,6 +166,7 @@ export const api = {
   adminUsers: () => call(http.get('/admin/api/users')),
   adminUserCreate: (data) => call(http.post('/admin/api/user/create', form(data))),
   adminUserRole: (id, role) => call(http.post('/admin/api/user/role', form({ id, role }))),
+  adminUserResetPassword: (id) => call(http.post('/admin/api/user/reset-password', form({ id }))),
   adminUserRemove: (id) => call(http.post('/admin/api/user/remove', form({ id }))),
   adminSiteConfig: () => call(http.get('/admin/api/siteconfig')),
   adminSiteConfigSave: (data) => call(http.post('/admin/api/siteconfig', form(data))),

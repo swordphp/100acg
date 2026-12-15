@@ -125,3 +125,39 @@ func TestForgotPasswordIsGenericAndThrottled(t *testing.T) {
 		t.Fatalf("unknown email should still succeed: %v", body)
 	}
 }
+
+func TestAdminResetPasswordSetsDefault(t *testing.T) {
+	db := setupPasswordResetControllerDB(t)
+	oldSalt := webConf["salt"]
+	webConf["salt"] = "test-salt"
+	t.Cleanup(func() { webConf["salt"] = oldSalt })
+
+	user := User{AccountEmail: "admin-reset@example.com", EmailVerify: 1, AccountPassword: "old-hash"}
+	if err := db.Create(&user).Error; err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	sum := sha256.Sum256([]byte("pending-token"))
+	if err := (PasswordReset{}).CreatePasswordReset(user.Id, hex.EncodeToString(sum[:]), time.Now().Add(time.Hour)); err != nil {
+		t.Fatalf("create token: %v", err)
+	}
+
+	body := postForm(t, url.Values{"id": {fmt.Sprint(user.Id)}}, CAdminApi.UserResetPassword)
+	if code, _ := body["errNo"].(float64); code != 0 {
+		t.Fatalf("admin reset failed: %v", body)
+	}
+	fresh, _ := new(User).GetUserById(user.Id)
+	want := fmt.Sprintf("%x", md5.Sum([]byte("100acg.cc"+"test-salt")))
+	if fresh.AccountPassword != want {
+		t.Fatalf("password should be default reset value, got %q", fresh.AccountPassword)
+	}
+	var count int64
+	db.Model(&PasswordReset{}).Count(&count)
+	if count != 0 {
+		t.Fatalf("pending reset tokens should be cleared, got %d", count)
+	}
+
+	body = postForm(t, url.Values{"id": {"999999"}}, CAdminApi.UserResetPassword)
+	if code, _ := body["errNo"].(float64); code == 0 {
+		t.Fatalf("unknown user should fail: %v", body)
+	}
+}

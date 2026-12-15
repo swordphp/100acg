@@ -401,6 +401,34 @@ func (ctrl AdminApiController) UserRole(c *gin.Context) {
 }
 
 /**
+ * UserResetPassword 管理员将指定用户密码重置为统一的初始密码。
+ * 同时作废该用户尚未使用的找回密码令牌。
+ */
+func (ctrl AdminApiController) UserResetPassword(c *gin.Context) {
+	id, _ := strconv.Atoi(c.DefaultPostForm("id", "0"))
+	if id == 0 {
+		respFail(c, errCodeParam, "参数错误")
+		return
+	}
+	user, err := new(User).GetUserById(id)
+	if err != nil || user.Id == 0 {
+		respFail(c, errCodeParam, "用户不存在")
+		return
+	}
+	hashed := fmt.Sprintf("%x", md5.Sum([]byte(defaultResetPassword+webConf["salt"])))
+	if err := new(User).UpdatePassword(id, hashed); err != nil {
+		respFail(c, errCodeServer, "重置密码失败")
+		return
+	}
+	if err := new(PasswordReset).DeletePasswordResetsByUser(id); err != nil {
+		lib.Logf("clear password reset err", "%v", err)
+	}
+	respOK(c, nil)
+}
+
+const defaultResetPassword = "100acg.cc"
+
+/**
  * UserRemove 管理员删除用户(不能删除自己)。
  */
 func (ctrl AdminApiController) UserRemove(c *gin.Context) {

@@ -51,3 +51,8 @@ func (PasswordReset) CleanExpiredPasswordResets() {
 	_ = ConnInstance.Where("expiresAt <= ? OR used = 1", time.Now()).
 		Delete(&PasswordReset{}).Error
 }
+
+// DeletePasswordResetsByUser 作废指定用户的全部找回密码令牌(管理员重置密码时使用)。
+func (PasswordReset) DeletePasswordResetsByUser(userId int) error {
+	return ConnInstance.Where("userId = ?", userId).Delete(&PasswordReset{}).Error
+}

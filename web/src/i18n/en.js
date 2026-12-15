@@ -605,6 +605,9 @@ export default {
     nicknamePh: 'Defaults to the email prefix',
     passwordPh: 'At least 6 characters',
     created: 'User created',
+    resetPassword: 'Reset password',
+    resetConfirm: 'Reset the password of "{name}" to 100acg.cc?',
+    resetDone: 'Password reset to 100acg.cc',
   },
   tag: {
     title: 'Tags',

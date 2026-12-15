@@ -604,6 +604,9 @@ export default {
     nicknamePh: '留空则使用邮箱前缀',
     passwordPh: '至少 6 位',
     created: '用户已创建',
+    resetPassword: '重置密码',
+    resetConfirm: '确定把用户「{name}」的密码重置为 100acg.cc 吗?',
+    resetDone: '密码已重置为 100acg.cc',
   },
   tag: {
     title: '标签',
