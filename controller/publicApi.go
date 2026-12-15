@@ -15,17 +15,36 @@ import (
 // PublicApi 提供面向读者(无需登录)的只读接口,仅暴露已发布/公开内容
 type PublicApi struct{}
 
-// feedItem 首页混合流条目:文章或相册,前端按 type 渲染不同卡片。
+// feedItem 首页混合流条目:文章、相册或作品,前端按 type 渲染不同卡片。
 type feedItem struct {
 	Type       string    `json:"type"`
 	Id         int       `json:"id"`
 	UpdateTime time.Time `json:"updateTime"`
 	Article    *Article  `json:"article,omitempty"`
 	Gallery    *Gallery  `json:"gallery,omitempty"`
+	Work       *Work     `json:"work,omitempty"`
+}
+
+// feedWorkImages 混合流里作品最多带几张图片(首页扇形卡片只展示前 6 张)
+const feedWorkImages = 6
+
+// feedWorkBriefLen 混合流里作品简介最多保留的字符数
+const feedWorkBriefLen = 200
+
+// trimWorkForFeed 精简首页作品数据:限制图片数量与简介长度,减少首屏流量。
+func trimWorkForFeed(w Work) Work {
+	if len(w.Images) > feedWorkImages {
+		w.Images = w.Images[:feedWorkImages]
+	}
+	if runes := []rune(w.Description); len(runes) > feedWorkBriefLen {
+		w.Description = string(runes[:feedWorkBriefLen]) + "…"
+	}
+	return w
 }
 
 /**
- * Feed 返回首页混合流:可见文章与可见相册按更新时间倒序混排,分页大小 10。
+ * Feed 返回首页混合流:可见文章、可见相册与近半年社员作品按时间倒序混排,分页大小 10。
+ * 作品仅登录成员可见,匿名读者拿到的仍是纯文章/相册流。
  */
 func (PublicApi) Feed(c *gin.Context) {
 	page, _ := strconv.Atoi(c.Param("page"))
@@ -50,6 +69,15 @@ func (PublicApi) Feed(c *gin.Context) {
 	for i := range galleries {
 		g := galleries[i]
 		items = append(items, feedItem{Type: "gallery", Id: g.Id, UpdateTime: g.UpdateTime, Gallery: &g})
+	}
+	// 社员作品只混入登录成员的首页,且只取最近半年发布的
+	if viewer.LoggedIn {
+		since := time.Now().AddDate(0, -homeWorksMonths, 0)
+		works, _ := new(Work).GetRecentApprovedWorks(since, limit)
+		for i := range works {
+			w := trimWorkForFeed(scrubWorkAuthor(works[i]))
+			items = append(items, feedItem{Type: "work", Id: w.Id, UpdateTime: w.CreateTime, Work: &w})
+		}
 	}
 	sort.SliceStable(items, func(i, j int) bool {
 		if !items[i].UpdateTime.Equal(items[j].UpdateTime) {

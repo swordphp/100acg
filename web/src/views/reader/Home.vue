@@ -17,7 +17,6 @@ const items = ref([])
 const page = ref(1)
 const hasMore = ref(false)
 const loading = ref(false)
-const works = ref([])
 
 function authorOf(w) {
   return w.authorName || (w.authorInfo && w.authorInfo.nickName) || ''
@@ -42,15 +41,6 @@ function briefOf(w) {
   return raw.length > 90 ? raw.slice(0, 90) + '…' : raw
 }
 
-async function loadWorks() {
-  try {
-    const data = await api.homeWorks()
-    works.value = (data && data.list) || []
-  } catch (e) {
-    works.value = []
-  }
-}
-
 async function load(p) {
   loading.value = true
   try {
@@ -72,11 +62,10 @@ function goPage(p) {
 }
 
 watch(() => route.query.page, (q) => load(Number(q) || 1))
-onMounted(async () => {
+onMounted(() => {
   site.load()
   load(Number(route.query.page) || 1)
-  if (!auth.checked) await auth.fetchMe()
-  if (auth.isLoggedIn()) loadWorks()
+  if (!auth.checked) auth.fetchMe()
 })
 </script>
 
@@ -113,6 +102,23 @@ onMounted(async () => {
             </div>
             <div v-if="it.article.brief" class="post-brief">{{ it.article.brief }}</div>
           </router-link>
+          <template v-else-if="it.type === 'work'">
+            <GalleryFanCard
+              v-if="it.work.type === 'images' && imagesOf(it.work).length"
+              class="feed-gallery"
+              :gallery="{ id: it.work.id, title: it.work.title, images: imagesOf(it.work) }"
+              :to="`/work/${it.work.id}`"
+              :subtitle="authorOf(it.work)"
+            />
+            <router-link v-else class="post-card" :to="`/work/${it.work.id}`">
+              <h2>{{ it.work.title }}</h2>
+              <div class="post-meta">
+                <span class="work-kind">{{ $t(typeKey(it.work.type)) }}</span>
+                {{ authorOf(it.work) || $t('work.anonymous') }} · {{ fmtDate(it.work.createTime) }}
+              </div>
+              <div v-if="briefOf(it.work)" class="post-brief">{{ briefOf(it.work) }}</div>
+            </router-link>
+          </template>
           <GalleryFanCard v-else :gallery="it.gallery" class="feed-gallery" />
         </template>
       </div>
@@ -124,32 +130,6 @@ onMounted(async () => {
         <button class="btn" :disabled="!hasMore" @click="goPage(page + 1)">{{ $t('reader.nextPage') }}</button>
       </nav>
     </template>
-  </section>
-
-  <section v-if="works.length" class="section works-section">
-    <div class="section-head">
-      <h2>{{ $t('reader.home.works') }}</h2>
-      <router-link class="more" to="/works">{{ $t('reader.home.worksAll') }}</router-link>
-    </div>
-    <div class="post-grid feed-grid">
-      <template v-for="w in works" :key="'work-' + w.id">
-        <GalleryFanCard
-          v-if="w.type === 'images' && imagesOf(w).length"
-          class="feed-gallery"
-          :gallery="{ id: w.id, title: w.title, images: imagesOf(w) }"
-          :to="`/work/${w.id}`"
-          :subtitle="authorOf(w)"
-        />
-        <router-link v-else class="post-card work-post-card" :to="`/work/${w.id}`">
-          <h2>{{ w.title }}</h2>
-          <div class="post-meta">
-            <span class="work-kind">{{ $t(typeKey(w.type)) }}</span>
-            {{ authorOf(w) || $t('work.anonymous') }} · {{ fmtDate(w.createTime) }}
-          </div>
-          <div v-if="briefOf(w)" class="post-brief">{{ briefOf(w) }}</div>
-        </router-link>
-      </template>
-    </div>
   </section>
 </template>
 
@@ -191,24 +171,7 @@ onMounted(async () => {
   .feed-grid .feed-gallery { grid-row: auto; height: 250px; }
 }
 
-/* 首页作品栏:图片集用相册卡片,视频/音频用文章式卡片 */
-.work-post-card {
-  height: 100%;
-  padding: 16px 18px;
-}
-.work-post-card h2 {
-  font-size: 16px;
-  margin: 0 0 6px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.work-post-card .post-meta { font-size: 12px; margin-bottom: 6px; }
-.feed-grid .work-post-card .post-brief {
-  font-size: 14px;
-  -webkit-line-clamp: 2;
-}
+/* 作品卡里的类型徽标:视频 / 音频 / 图片集 */
 .work-kind {
   display: inline-block;
   margin-right: 6px;

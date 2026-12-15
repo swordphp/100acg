@@ -40,8 +40,6 @@ func ApiRouter(router *gin.Engine) {
 			// 作品专区仅登录成员可见
 			pub.GET("/works/:page", middleware.MemberAuth(), publicApi.Works)
 			pub.GET("/work/:id", middleware.MemberAuth(), publicApi.WorkInfo)
-			// 首页作品栏(最近半年,仅登录成员可见)
-			pub.GET("/home/works", middleware.MemberAuth(), publicApi.HomeWorks)
 			pub.GET("/feed/:page", publicApi.Feed)
 			pub.GET("/tags", publicApi.Tags)
 			pub.GET("/tag/:id/articles", publicApi.TagArticles)
