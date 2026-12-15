@@ -54,6 +54,7 @@ export const api = {
   siteInfo: () => call(http.get('/api/siteinfo')),
   pubNotices: (page = 1) => call(http.get(`/api/notices/${page}`)),
   pubWorks: (page = 1) => call(http.get(`/api/works/${page}`)),
+  homeWorks: () => call(http.get('/api/home/works')),
   pubWork: (id) => call(http.get(`/api/work/${id}`)),
   pubArticleList: (page = 1) => call(http.get(`/api/article/list/${page}`)),
   pubFeed: (page = 1) => call(http.get(`/api/feed/${page}`)),

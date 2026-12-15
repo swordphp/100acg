@@ -17,6 +17,39 @@ const items = ref([])
 const page = ref(1)
 const hasMore = ref(false)
 const loading = ref(false)
+const works = ref([])
+
+function authorOf(w) {
+  return w.authorName || (w.authorInfo && w.authorInfo.nickName) || ''
+}
+
+function imagesOf(w) {
+  return (w.images || []).filter(Boolean)
+}
+
+function typeKey(t) {
+  return { audio: 'work.typeAudio', video: 'work.typeVideo', images: 'work.typeImages' }[t] || 'work.typeImages'
+}
+
+// 作品介绍是 Markdown,首页只取一段纯文本摘要
+function briefOf(w) {
+  const raw = (w.description || '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*_`~|-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return raw.length > 90 ? raw.slice(0, 90) + '…' : raw
+}
+
+async function loadWorks() {
+  try {
+    const data = await api.homeWorks()
+    works.value = (data && data.list) || []
+  } catch (e) {
+    works.value = []
+  }
+}
 
 async function load(p) {
   loading.value = true
@@ -39,10 +72,11 @@ function goPage(p) {
 }
 
 watch(() => route.query.page, (q) => load(Number(q) || 1))
-onMounted(() => {
+onMounted(async () => {
   site.load()
-  if (!auth.checked) auth.fetchMe()
   load(Number(route.query.page) || 1)
+  if (!auth.checked) await auth.fetchMe()
+  if (auth.isLoggedIn()) loadWorks()
 })
 </script>
 
@@ -91,6 +125,32 @@ onMounted(() => {
       </nav>
     </template>
   </section>
+
+  <section v-if="works.length" class="section works-section">
+    <div class="section-head">
+      <h2>{{ $t('reader.home.works') }}</h2>
+      <router-link class="more" to="/works">{{ $t('reader.home.worksAll') }}</router-link>
+    </div>
+    <div class="post-grid feed-grid">
+      <template v-for="w in works" :key="'work-' + w.id">
+        <GalleryFanCard
+          v-if="w.type === 'images' && imagesOf(w).length"
+          class="feed-gallery"
+          :gallery="{ id: w.id, title: w.title, images: imagesOf(w) }"
+          :to="`/work/${w.id}`"
+          :subtitle="authorOf(w)"
+        />
+        <router-link v-else class="post-card work-post-card" :to="`/work/${w.id}`">
+          <h2>{{ w.title }}</h2>
+          <div class="post-meta">
+            <span class="work-kind">{{ $t(typeKey(w.type)) }}</span>
+            {{ authorOf(w) || $t('work.anonymous') }} · {{ fmtDate(w.createTime) }}
+          </div>
+          <div v-if="briefOf(w)" class="post-brief">{{ briefOf(w) }}</div>
+        </router-link>
+      </template>
+    </div>
+  </section>
 </template>
 
 <style scoped>
@@ -129,5 +189,34 @@ onMounted(() => {
 @media (max-width: 720px) {
   .feed-grid { grid-auto-rows: auto; }
   .feed-grid .feed-gallery { grid-row: auto; height: 250px; }
+}
+
+/* 首页作品栏:图片集用相册卡片,视频/音频用文章式卡片 */
+.work-post-card {
+  height: 100%;
+  padding: 16px 18px;
+}
+.work-post-card h2 {
+  font-size: 16px;
+  margin: 0 0 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.work-post-card .post-meta { font-size: 12px; margin-bottom: 6px; }
+.feed-grid .work-post-card .post-brief {
+  font-size: 14px;
+  -webkit-line-clamp: 2;
+}
+.work-kind {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--accent);
+  background: rgba(130, 130, 200, .16);
 }
 </style>

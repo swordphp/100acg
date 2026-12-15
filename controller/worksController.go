@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	. "happyblog/models"
@@ -12,6 +13,12 @@ import (
 
 // worksPerPage 读者端作品专区每页条数
 const worksPerPage = 12
+
+// homeWorksLimit 首页作品栏最多展示条数
+const homeWorksLimit = 6
+
+// homeWorksMonths 首页作品栏的时间窗口(月):只展示最近半年发布的作品
+const homeWorksMonths = 6
 
 // validHttpURL 判断是否为可访问的 http(s) 地址
 func validHttpURL(raw string) bool {
@@ -54,6 +61,23 @@ func (PublicApi) Works(c *gin.Context) {
 		"total":    total,
 		"page":     page,
 		"pageSize": worksPerPage,
+	})
+}
+
+/**
+ * HomeWorks 首页「社员作品」栏:只取最近半年发布的已通过作品,仅登录成员可见。
+ * 图片集在前端用相册卡片展示,视频/音频用文章式卡片展示。
+ */
+func (PublicApi) HomeWorks(c *gin.Context) {
+	since := time.Now().AddDate(0, -homeWorksMonths, 0)
+	rows, err := new(Work).GetRecentApprovedWorks(since, homeWorksLimit)
+	if err != nil {
+		respFail(c, errCodeServer, "get works error")
+		return
+	}
+	respOK(c, gin.H{
+		"list":  scrubWorkAuthors(rows),
+		"since": since.Format("2006-01-02"),
 	})
 }
 

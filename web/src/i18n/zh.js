@@ -75,6 +75,8 @@ export default {
       albums: '浏览美图',
       about: '关于社团',
       latest: '最新动态',
+      works: '社员作品',
+      worksAll: '查看全部作品',
       total: '共 {n} 篇',
     },
     activities: {

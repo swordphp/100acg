@@ -189,6 +189,27 @@ func (Work) GetApprovedWorksPage(page, perPage int) (rows []Work, err error) {
 	return
 }
 
+// GetRecentApprovedWorks 返回发布时间在 since 之后(含)的已通过作品。
+// 首页作品栏只展示最近半年的作品,更早的留在作品专区。
+func (Work) GetRecentApprovedWorks(since time.Time, limit int) (rows []Work, err error) {
+	if limit <= 0 {
+		limit = 9
+	}
+	err = ConnInstance.Preload("AuthorInfo").
+		Where("status = ? and createTime >= ?", WorkStatusApproved, since).
+		Order("createTime DESC, id DESC").
+		Limit(limit).
+		Find(&rows).Error
+	if err != nil {
+		Logf("get recent approved works err", "%v", err)
+		return
+	}
+	for i := range rows {
+		rows[i] = rows[i].FillDerived()
+	}
+	return
+}
+
 // GetApprovedWorksTotal 读者端已通过审核的作品总数。
 func (Work) GetApprovedWorksTotal() (total int64, err error) {
 	err = ConnInstance.Model(&Work{}).Where("status = ?", WorkStatusApproved).Count(&total).Error

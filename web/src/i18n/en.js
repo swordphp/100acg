@@ -75,6 +75,8 @@ export default {
       albums: 'Browse pics',
       about: 'About the club',
       latest: 'Latest',
+      works: 'Member works',
+      worksAll: 'All works',
       total: '{n} posts',
     },
     activities: {

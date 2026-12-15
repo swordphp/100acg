@@ -4,6 +4,7 @@ import { computed } from 'vue'
 const props = defineProps({
   gallery: { type: Object, required: true },
   to: { type: [String, Object], default: null },
+  subtitle: { type: String, default: '' },
 })
 
 const allImages = computed(() => props.gallery.images || [])
@@ -54,7 +55,10 @@ const target = computed(() => props.to || `/gallery/${props.gallery.id}`)
       </span>
     </span>
     <span class="album-footer">
-      <span class="album-title">{{ gallery.title }}</span>
+      <span class="album-foot-text">
+        <span class="album-title">{{ gallery.title }}</span>
+        <span v-if="subtitle" class="album-sub">{{ subtitle }}</span>
+      </span>
       <span class="album-count">{{ $t('reader.galleries.count', { n: allImages.length }) }}</span>
     </span>
   </router-link>
@@ -158,6 +162,21 @@ const target = computed(() => props.to || `/gallery/${props.gallery.id}`)
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.album-foot-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.album-sub {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
 }
 
 .album-count {
