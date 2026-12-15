@@ -53,6 +53,8 @@ export const api = {
   // ---- 读者端公开接口 ----
   siteInfo: () => call(http.get('/api/siteinfo')),
   pubNotices: (page = 1) => call(http.get(`/api/notices/${page}`)),
+  pubWorks: (page = 1) => call(http.get(`/api/works/${page}`)),
+  pubWork: (id) => call(http.get(`/api/work/${id}`)),
   pubArticleList: (page = 1) => call(http.get(`/api/article/list/${page}`)),
   pubFeed: (page = 1) => call(http.get(`/api/feed/${page}`)),
   pubArticleInfo: (id) => call(http.get(`/api/article/info/${id}`)),
@@ -78,6 +80,12 @@ export const api = {
 
   // ---- 成员:我的文章 / 评论 ----
   memberArticles: () => call(http.get('/api/member/articles')),
+
+  // ---- 成员:作品投稿 ----
+  memberWorks: () => call(http.get('/api/member/works')),
+  memberWorkEdit: (id) => call(http.get(`/api/member/work/edit/${id}`)),
+  memberWorkSave: (data) => call(http.post('/api/member/work/save', form(data))),
+  memberWorkRemove: (id) => call(http.post('/api/member/work/remove', form({ id }))),
   memberArticleEdit: (id) => call(http.get(`/api/member/article/edit/${id}`)),
   memberArticleSave: (data) => call(http.post('/api/member/article/save', form(data))),
   memberArticleRemove: (id) => call(http.post('/api/member/article/remove', form({ id }))),
@@ -105,7 +113,7 @@ export const api = {
   activityVote: (activityId, workId) => call(http.post('/api/member/activity/vote', form({ activityId, workId }))),
 
   // ---- 七牛直传票据 ----
-  uploadToken: () => call(http.get('/api/upload/token')),
+  uploadToken: (kind) => call(http.get('/api/upload/token', { params: kind ? { kind } : {} })),
 
   // ---- 管理端:会话 ----
   login: (email, password) => call(http.post('/admin/api/login', form({ email, password }))),
@@ -124,6 +132,12 @@ export const api = {
   adminNoticeSave: (data) => call(http.post('/admin/api/notice/save', form(data))),
   adminNoticeRemove: (id) => call(http.post('/admin/api/notice/remove', form({ id }))),
   adminNoticePin: (id, pinned) => call(http.post('/admin/api/notice/pin', form({ id, pinned }))),
+
+  // ---- 管理端:社员作品审核 ----
+  adminWorks: (params) => call(http.get('/admin/api/works', { params })),
+  adminWork: (id) => call(http.get(`/admin/api/work/${id}`)),
+  adminWorkReview: (id, status, note) => call(http.post('/admin/api/work/review', form({ id, status, note }))),
+  adminWorkRemove: (id) => call(http.post('/admin/api/work/remove', form({ id }))),
 
   // ---- 管理端:图集 ----
   adminGalleries: () => call(http.get('/admin/api/galleries')),

@@ -37,6 +37,8 @@ func ApiRouter(router *gin.Engine) {
 		{
 			pub.GET("/siteinfo", publicApi.SiteInfo)
 			pub.GET("/notices/:page", publicApi.Notices)
+			pub.GET("/works/:page", publicApi.Works)
+			pub.GET("/work/:id", publicApi.WorkInfo)
 			pub.GET("/feed/:page", publicApi.Feed)
 			pub.GET("/tags", publicApi.Tags)
 			pub.GET("/tag/:id/articles", publicApi.TagArticles)
@@ -77,6 +79,10 @@ func ApiRouter(router *gin.Engine) {
 		member := apiGroup.Group("/member", sessionMW, middleware.MemberAuth())
 		{
 			member.GET("/articles", controller.CMember.MyArticles)
+			member.GET("/works", controller.CMember.MyWorks)
+			member.GET("/work/edit/:id", controller.CMember.MyWorkEdit)
+			member.POST("/work/save", controller.CMember.SaveWork)
+			member.POST("/work/remove", controller.CMember.RemoveWork)
 			member.GET("/article/edit/:id", controller.CMember.MyArticleEdit)
 			member.POST("/article/save", controller.CMember.SaveArticle)
 			member.POST("/article/remove", controller.CMember.RemoveArticle)

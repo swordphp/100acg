@@ -312,6 +312,7 @@ async function copyInvite(code) {
       <a href="#password" @click.prevent="goSection('password')">{{ $t('memberArea.passwordTitle') }}</a>
       <a href="#invites" @click.prevent="goSection('invites')">{{ $t('memberArea.inviteTitle') }}</a>
       <a href="#articles" @click.prevent="goSection('articles')">{{ $t('memberArea.myArticles') }}</a>
+      <router-link to="/member/works">{{ $t('work.myWorks') }}</router-link>
     </aside>
 
     <div class="profile-content">

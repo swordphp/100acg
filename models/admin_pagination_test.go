@@ -19,7 +19,7 @@ func setupAdminPaginationDB(t *testing.T) *gorm.DB {
 	if err != nil {
 		t.Fatalf("open db: %v", err)
 	}
-	if err := db.AutoMigrate(&User{}, &Activity{}, &Album{}, &Article{}); err != nil {
+	if err := db.AutoMigrate(&User{}, &Activity{}, &Album{}, &Article{}, &Work{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	old := ConnInstance

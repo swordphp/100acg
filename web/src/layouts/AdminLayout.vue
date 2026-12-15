@@ -34,6 +34,7 @@ async function onLogout() {
           <el-menu-item index="/admin"><span>{{ $t('admin.menu.dashboard') }}</span></el-menu-item>
           <el-menu-item index="/admin/articles"><span>{{ $t('admin.menu.articles') }}</span></el-menu-item>
           <el-menu-item index="/admin/notices"><span>{{ $t('admin.menu.notices') }}</span></el-menu-item>
+          <el-menu-item index="/admin/works"><span>{{ $t('admin.menu.works') }}</span></el-menu-item>
           <el-menu-item index="/admin/tags"><span>{{ $t('admin.menu.tags') }}</span></el-menu-item>
           <el-menu-item index="/admin/albums"><span>{{ $t('admin.menu.albums') }}</span></el-menu-item>
           <el-menu-item index="/admin/galleries"><span>{{ $t('admin.menu.galleries') }}</span></el-menu-item>

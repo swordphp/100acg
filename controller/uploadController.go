@@ -30,6 +30,21 @@ func (ctrl UploadController) Token(c *gin.Context) {
         respFail(c, errCodeParam, "七牛云参数未配置")
         return
     }
+    // 音频(翻唱等)体积远大于图片,单独下发限定前缀与大小的直传票据
+    if strings.ToLower(c.DefaultQuery("kind", "")) == "audio" {
+        const audioPrefix = "works/audio/"
+        const audioMaxBytes = 50 << 20
+        respOK(c, gin.H{
+            "driver":     "qiniu",
+            "kind":       "audio",
+            "token":      lib.QiNiuUploader.GetUpTokenFor(audioPrefix, audioMaxBytes),
+            "uploadHost": lib.QiNiuUploader.UpHost(),
+            "domain":     lib.QiNiuUploader.Domain(),
+            "prefix":     audioPrefix,
+            "maxBytes":   audioMaxBytes,
+        })
+        return
+    }
     respOK(c, gin.H{
         "driver":     "qiniu",
         "token":      lib.QiNiuUploader.GetUpToken(),

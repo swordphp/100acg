@@ -52,6 +52,22 @@ func (uploadObj *QiNiuUpload) GetUpToken() string {
     return uploadObj.getToken()
 }
 
+// GetUpTokenFor 生成限定对象前缀与文件大小的上传票据(用于音频等大文件直传)。
+// InsertOnly=1 表示同 key 不允许覆盖上传,避免误传覆盖已有文件。
+func (uploadObj *QiNiuUpload) GetUpTokenFor(prefix string, maxBytes int64) string {
+    putPolicy := storage.PutPolicy{Scope: uploadObj.bucket, Expires: 3600, InsertOnly: 1}
+    if prefix != "" {
+        putPolicy.Scope = uploadObj.bucket + ":" + prefix
+        // IsPrefixalScope=1:把 scope 中的 key 当作前缀,允许上传该前缀下的任意对象
+        putPolicy.IsPrefixalScope = 1
+    }
+    if maxBytes > 0 {
+        putPolicy.FsizeLimit = maxBytes
+    }
+    mac := qbox.NewMac(uploadObj.ak, uploadObj.sk)
+    return putPolicy.UploadToken(mac)
+}
+
 // UpHost 返回七牛上传地址(按机房)
 func (uploadObj *QiNiuUpload) UpHost() string {
     switch uploadObj.zone {
