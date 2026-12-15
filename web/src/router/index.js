@@ -111,6 +111,15 @@ router.beforeEach(async (to) => {
   const installed = await ensureInstalled()
   if (!installed) return { name: 'install' }
 
+  // 已登录用户不再展示登录/注册页,直接回到自己的空间
+  if (to.name === 'login' || to.name === 'register' || to.name === 'admin-login') {
+    const auth = useAuthStore()
+    if (!auth.checked) await auth.fetchMe()
+    if (auth.isLoggedIn()) {
+      return { name: auth.isAdmin() ? 'admin-dashboard' : 'member-home' }
+    }
+  }
+
   if (to.meta.requiresAuth) {
     const auth = useAuthStore()
     if (!auth.checked) await auth.fetchMe()

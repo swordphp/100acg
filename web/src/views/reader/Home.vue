@@ -3,6 +3,7 @@ import { ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
 import { useSiteStore } from '@/stores/site'
+import { useAuthStore } from '@/stores/auth'
 import { fmtDate } from '@/utils/format'
 import WaveDivider from '@/components/WaveDivider.vue'
 import GalleryFanCard from '@/components/GalleryFanCard.vue'
@@ -10,6 +11,7 @@ import GalleryFanCard from '@/components/GalleryFanCard.vue'
 const route = useRoute()
 const router = useRouter()
 const site = useSiteStore()
+const auth = useAuthStore()
 
 const items = ref([])
 const page = ref(1)
@@ -39,6 +41,7 @@ function goPage(p) {
 watch(() => route.query.page, (q) => load(Number(q) || 1))
 onMounted(() => {
   site.load()
+  if (!auth.checked) auth.fetchMe()
   load(Number(route.query.page) || 1)
 })
 </script>
@@ -49,7 +52,8 @@ onMounted(() => {
       <h1 class="hero-title">{{ site.sitename }}</h1>
       <p class="hero-sub">{{ site.sitedesc || $t('reader.home.sub') }}</p>
       <div class="hero-cta">
-        <router-link to="/register" class="btn primary">{{ $t('reader.home.join') }}</router-link>
+        <router-link v-if="auth.isLoggedIn()" to="/member" class="btn primary">{{ $t('nav.mySpace') }}</router-link>
+        <router-link v-else to="/register" class="btn primary">{{ $t('reader.home.join') }}</router-link>
         <router-link to="/galleries" class="btn">{{ $t('reader.home.albums') }}</router-link>
         <router-link to="/about" class="btn ghost">{{ $t('reader.home.about') }}</router-link>
       </div>

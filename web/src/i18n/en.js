@@ -181,6 +181,7 @@ export default {
       joined: 'Joined {date}',
       empty: 'No members yet. Be the first to join.',
       join: 'Join us',
+      invite: 'Invite friends',
       unnamed: 'Unnamed member',
     },
     about: {

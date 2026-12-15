@@ -2,10 +2,12 @@
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '@/api'
+import { useAuthStore } from '@/stores/auth'
 import { fmtDate } from '@/utils/format'
 import WaveDivider from '@/components/WaveDivider.vue'
 
 const { t } = useI18n()
+const auth = useAuthStore()
 const members = ref([])
 const loading = ref(true)
 
@@ -22,6 +24,7 @@ function taglineOf(m) {
 }
 
 onMounted(async () => {
+  if (!auth.checked) auth.fetchMe()
   try {
     members.value = (await api.pubMembers()) || []
   } catch (e) {
@@ -59,7 +62,8 @@ onMounted(async () => {
 
     <p v-if="!members.length" class="empty">{{ $t('reader.members.empty') }}</p>
     <div v-if="members.length" class="member-cta">
-      <router-link to="/register" class="btn primary">{{ $t('reader.members.join') }}</router-link>
+      <router-link v-if="auth.isLoggedIn()" to="/member" class="btn primary">{{ $t('reader.members.invite') }}</router-link>
+      <router-link v-else to="/register" class="btn primary">{{ $t('reader.members.join') }}</router-link>
     </div>
   </template>
 </template>

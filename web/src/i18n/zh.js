@@ -180,6 +180,7 @@ export default {
       joined: '加入于 {date}',
       empty: '还没有成员,快来成为第一个吧。',
       join: '加入我们',
+      invite: '邀请好友',
       unnamed: '未命名成员',
     },
     about: {
