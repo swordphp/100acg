@@ -71,14 +71,16 @@ func (model Activity) IsSimple() bool {
 }
 
 // SignupStartTime 报名开始时间(未配置时默认为活动创建时间)。
+// 历史导入活动的创建时间可能晚于活动时间,此时退化为活动开始时间,
+// 避免出现「报名期从导入当天开始」这种明显错误的展示。
 func (model Activity) SignupStartTime() time.Time {
 	if model.SignupStart != nil && !model.SignupStart.IsZero() {
 		return *model.SignupStart
 	}
-	if !model.CreateTime.IsZero() {
+	if !model.CreateTime.IsZero() && !model.CreateTime.After(model.StartTime) {
 		return model.CreateTime
 	}
-	return model.StartTime.AddDate(0, 0, -14)
+	return model.StartTime
 }
 
 // ActivityEnd 活动结束时间(未配置时默认为活动开始时间)。

@@ -284,13 +284,16 @@ type activityStageView struct {
 }
 
 // buildActivityStages 生成活动时间轴(进度条)所需阶段。
-func buildActivityStages(a Activity) []activityStageView {
+func buildActivityStages(a Activity, now time.Time) []activityStageView {
 	signup := activityStageView{Key: "signup", Start: a.SignupStartTime(), End: a.SignupDeadline()}
 	if a.IsSimple() {
-		return []activityStageView{
-			signup,
-			{Key: "event", Start: a.StartTime, End: a.ActivityEnd()},
+		stages := []activityStageView{}
+		// 历史活动没有单独配置报名时间且已经结束,报名阶段没有实际信息,只展示活动本身。
+		hasSignupConfig := a.SignupStart != nil || a.SignupEnd != nil
+		if hasSignupConfig || !now.After(a.ActivityEnd()) {
+			stages = append(stages, signup)
 		}
+		return append(stages, activityStageView{Key: "event", Start: a.StartTime, End: a.ActivityEnd()})
 	}
 	return []activityStageView{
 		signup,
@@ -327,7 +330,7 @@ func buildActivityList(rows []Activity, now time.Time) []activityListView {
 		out = append(out, activityListView{
 			Activity: row,
 			Phase:    activityPhase(row, now),
-			Stages:   buildActivityStages(row),
+			Stages:   buildActivityStages(row, now),
 		})
 	}
 	return out

@@ -263,7 +263,7 @@ func (PublicApi) ActivityInfo(c *gin.Context) {
 			"voteEnd":   activity.VoteDeadline(),
 		},
 		"mode":         activity.NormalizedMode(),
-		"stages":       buildActivityStages(activity),
+		"stages":       buildActivityStages(activity, now),
 		"signupStart":  activity.SignupStartTime(),
 		"activityEnd":  activity.ActivityEnd(),
 		"phase":        phase,
