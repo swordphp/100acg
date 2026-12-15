@@ -62,6 +62,7 @@ async function submit() {
               {{ loading ? $t('auth.login.submitting') : $t('auth.login.submit') }}
             </button>
           </form>
+          <p class="auth-alt"><router-link to="/forgot-password">{{ $t('auth.login.forgot') }}</router-link></p>
           <p class="auth-alt">{{ $t('auth.login.noAccount') }}<router-link to="/register">{{ $t('auth.login.register') }}</router-link></p>
         </div>
       </div>

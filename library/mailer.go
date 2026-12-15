@@ -6,6 +6,7 @@ import (
     "errors"
     "mime"
     "net/smtp"
+    "strconv"
     "strings"
 )
 
@@ -127,6 +128,23 @@ func sendMail(cfg smtpConfig, to, subject, body string) error {
 
     // 明文 + STARTTLS(smtp.SendMail 在服务器支持时自动升级)
     return smtp.SendMail(addr, auth, cfg.from, []string{to}, msg)
+}
+
+// SendPasswordReset 发送找回密码邮件,正文包含一次性重置链接。
+func SendPasswordReset(conf map[string]string, to, link string, validMinutes int) error {
+    if !SMTPConfigured(conf) {
+        return errors.New("邮件服务未配置")
+    }
+    siteName := strings.TrimSpace(conf["sitename"])
+    if siteName == "" {
+        siteName = "100ACG"
+    }
+    subject := siteName + " 找回密码"
+    body := "您好!\r\n\r\n我们收到了重置 " + siteName + " 账号密码的请求。\r\n\r\n" +
+        "请在 " + strconv.Itoa(validMinutes) + " 分钟内打开下面的链接,设置新密码:\r\n\r\n" +
+        link + "\r\n\r\n" +
+        "该链接只能使用一次。如果不是您本人操作,请忽略本邮件,您的密码不会被修改。\r\n"
+    return sendMail(smtpFromConf(conf), to, subject, body)
 }
 
 // SendVerificationCode 发送注册验证口令邮件(口令为两个动漫角色名)

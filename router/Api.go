@@ -67,6 +67,8 @@ func ApiRouter(router *gin.Engine) {
 			auth.POST("/logout", controller.CAuth.Logout)
 			auth.GET("/me", controller.CAuth.Me)
 			auth.POST("/register", controller.CAuth.Register)
+			auth.POST("/forgot-password", controller.CAuth.ForgotPassword)
+			auth.POST("/reset-password", controller.CAuth.ResetPassword)
 
 			//以下需登录
 			authMember := auth.Group("", middleware.MemberAuth())

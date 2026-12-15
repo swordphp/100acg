@@ -75,6 +75,8 @@ export const api = {
   authLogout: () => call(http.post('/api/auth/logout')),
   authMe: () => call(http.get('/api/auth/me')),
   authRegister: (data) => call(http.post('/api/auth/register', form(data))),
+  authForgotPassword: (email) => call(http.post('/api/auth/forgot-password', form({ email }))),
+  authResetPassword: (data) => call(http.post('/api/auth/reset-password', form(data))),
   authProfile: (data) => call(http.post('/api/auth/profile', form(data))),
   authPassword: (data) => call(http.post('/api/auth/password', form(data))),
 
