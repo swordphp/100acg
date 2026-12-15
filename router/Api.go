@@ -37,8 +37,9 @@ func ApiRouter(router *gin.Engine) {
 		{
 			pub.GET("/siteinfo", publicApi.SiteInfo)
 			pub.GET("/notices/:page", publicApi.Notices)
-			pub.GET("/works/:page", publicApi.Works)
-			pub.GET("/work/:id", publicApi.WorkInfo)
+			// 作品专区仅登录成员可见
+			pub.GET("/works/:page", middleware.MemberAuth(), publicApi.Works)
+			pub.GET("/work/:id", middleware.MemberAuth(), publicApi.WorkInfo)
 			pub.GET("/feed/:page", publicApi.Feed)
 			pub.GET("/tags", publicApi.Tags)
 			pub.GET("/tag/:id/articles", publicApi.TagArticles)

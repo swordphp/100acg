@@ -33,7 +33,7 @@ func (ctrl UploadController) Token(c *gin.Context) {
     // 音频(翻唱等)体积远大于图片,单独下发限定前缀与大小的直传票据
     if strings.ToLower(c.DefaultQuery("kind", "")) == "audio" {
         const audioPrefix = "works/audio/"
-        const audioMaxBytes = 50 << 20
+        const audioMaxBytes = 10 << 20
         respOK(c, gin.H{
             "driver":     "qiniu",
             "kind":       "audio",

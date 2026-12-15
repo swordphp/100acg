@@ -36,7 +36,7 @@ func scrubWorkAuthors(rows []Work) []Work {
 }
 
 /**
- * Works 读者端作品专区列表(仅已通过审核的作品,分页 12 条)。
+ * Works 成员可见的作品专区列表(仅已通过审核的作品,分页 12 条)。
  */
 func (PublicApi) Works(c *gin.Context) {
 	page, _ := strconv.Atoi(c.Param("page"))
@@ -58,7 +58,7 @@ func (PublicApi) Works(c *gin.Context) {
 }
 
 /**
- * WorkInfo 读者端作品详情(仅已通过审核的作品)。
+ * WorkInfo 成员可见的作品详情(仅已通过审核的作品)。
  */
 func (PublicApi) WorkInfo(c *gin.Context) {
 	workId, _ := strconv.Atoi(c.Param("id"))

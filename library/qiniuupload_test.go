@@ -16,7 +16,7 @@ func TestGetUpTokenForScopedPolicy(t *testing.T) {
 	QiNiuUploader.sk = "test-sk"
 	QiNiuUploader.bucket = "test-bucket"
 
-	token := QiNiuUploader.GetUpTokenFor("works/audio/", 50<<20)
+	token := QiNiuUploader.GetUpTokenFor("works/audio/", 10<<20)
 	parts := strings.Split(token, ":")
 	if len(parts) != 3 {
 		t.Fatalf("token format invalid: %q", token)
@@ -47,8 +47,8 @@ func TestGetUpTokenForScopedPolicy(t *testing.T) {
 	if policy.IsPrefixalScope != 1 {
 		t.Fatalf("isPrefixalScope = %d, want 1", policy.IsPrefixalScope)
 	}
-	if policy.FsizeLimit != 50<<20 {
-		t.Fatalf("fsizeLimit = %d, want %d", policy.FsizeLimit, 50<<20)
+	if policy.FsizeLimit != 10<<20 {
+		t.Fatalf("fsizeLimit = %d, want %d", policy.FsizeLimit, 10<<20)
 	}
 	if policy.Deadline == 0 {
 		t.Fatalf("deadline is empty")
