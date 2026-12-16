@@ -1,6 +1,6 @@
 # 100ACG 社团空间 · 设计文档
 
-> 面向一个动漫社团的对外站点与成员社区:文章、相册、活动报名/作品/投票、成员墙与邀请码。
+> 面向一个动漫社团的对外站点与成员社区:文章、相册、社员作品、活动报名/作品/投票、成员墙与邀请码。
 > 单个 Go 二进制 + 内嵌 Vue SPA,SQLite 免安装,图片走七牛 CDN,生产部署在一台低功耗小主机上。
 
 本文档描述**当前实现**,不是最初版本的设计稿。历史设计(单机博客、安装向导)仍保留为其中的基础设施部分。
@@ -10,7 +10,7 @@
 ## 1. 定位与范围
 
 - 对外:未登录访客可以看公开文章、公开相册、活动与成员墙。
-- 对内:持邀请码注册的社团成员可以写文章、建相册、评论、报名活动、交作品、投票。
+- 对内:持邀请码注册的社团成员可以写文章、建相册、投稿作品(图片集 / 视频 / 音频)、评论、报名活动、交作品、投票。
 - 管理:管理员在 `/admin` 管理文章、标签、专辑、相册、活动、用户与站点配置。
 
 非目标:多租户、全文搜索、评论楼中楼、实时通知。站点的约束是「小主机 + frp 隧道」,
@@ -88,7 +88,8 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 ├── router/                 Static / Install / Admin / Api / Spa 路由注册
 ├── controller/             控制器 + response.go(respOK/respFail)
 │   ├── articleApi.go       读者端文章接口、可见性过滤入口
-│   ├── publicApi.go        公开接口:feed、相册、活动、作品、成员…
+│   ├── publicApi.go        公开接口:feed、相册、活动、成员…
+│   ├── worksController.go  社员作品投稿、审核与作品专区接口
 │   ├── galleryController.go           相册保存、文章内嵌相册同步、公开相册接口
 │   ├── memberGalleryController.go     成员独立相册管理
 │   ├── memberController.go            成员中心:我的文章、标签、头像预设…
@@ -99,9 +100,9 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 ├── middleware/             会话用户缓存、成员鉴权、gzip、访问日志
 ├── web/
 │   ├── src/
-│   │   ├── views/reader    首页 feed、文章、相册、活动、成员墙、关于
-│   │   ├── views/member    个人资料、写文章、美图(可能)们
-│   │   ├── views/admin     后台各管理页
+│   │   ├── views/reader    首页 feed、文章、相册、活动、作品、成员墙、关于
+│   │   ├── views/member    个人资料、写文章、美图(可能)们、我的作品
+│   │   ├── views/admin     后台各管理页(含作品审核)
 │   │   ├── components      GalleryFanCard、连击卡片、主题/语言切换…
 │   │   ├── utils/qiniu.js        浏览器直传七牛
 │   │   ├── utils/imageCompress.js 前端图片压缩(≤1MB)
@@ -109,6 +110,7 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 │   │   ├── i18n            zh.js / en.js
 │   │   └── styles/reader.css
 │   └── dist/               构建产物(提交)
+├── tools/import*           历史活动 / 公告 / 作品导入工具(数据文件不进仓库)
 ├── createTable.sql         人工可读的 MySQL 建表参考
 └── configs/                webconfig 模板与语言文件
 ```
@@ -138,6 +140,7 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 | Gallery | `happyblog_tblGallery` | **相册**(照片集合);`articleId=0` 为独立相册,`>0` 挂在文章下 |
 | GalleryImage | `happyblog_tblGalleryImage` | 相册图片:`galleryId`、`url`、`sort` |
 | GalleryTag | `happyblog_tblGalleryTag` | 相册 ↔ 标签 关联 |
+| Work | `happyblog_tblWork` | 社员作品:`type`(images / audio / video)、图片数组、音频/视频地址、`authorName`(历史作者)、审核状态与意见 |
 | Comment | `happyblog_tblComment` | 文章评论 |
 | ArticleReaction | `happyblog_tblArticleReaction` | 文章点赞 / 点踩,每人每篇一条,`like` / `dislike` 互斥 |
 | ArticleGift | `happyblog_tblArticleGift` | 文章礼物,每送一次一条,记录礼物品类 |
@@ -178,6 +181,19 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 - 礼物需要登录,免费、可重复赠送;每送一次写一条记录,右侧操作条累计实际份数,
   底部按人汇总礼物品类(如 🌸×3)。删除文章时互动记录一并清理。
 
+### 6.4 社员作品
+
+- 作品分三类:`images`(图片集,1–30 张)、`audio`(音频,七牛直传)、`video`(外链)。
+- 视频链接统一由 `models.ParseVideoLink` 解析:B 站(BV / av 号)、YouTube、Vimeo 与 mp4/webm
+  直链返回站内 `videoEmbed`,其余站点直接拒绝;`b23.tv` 短链不支持。
+- 投稿后状态为 `pending`;管理员审核为 `approved`(通过)或 `rejected`(不通过,必须填原因)。
+  作者修改作品后重新回到 `pending`。
+- 作品专区 `/works`、作品详情 `/work/:id` 仅登录成员可见,匿名访问返回 401。
+- 首页混合流对登录成员额外混入**最近半年**(按 `createTime`)的已通过作品:图片集走相册扇形卡,
+  视频/音频走文章式卡片;单条作品最多带 6 张图与 200 字简介,控制首屏流量。匿名读者的 feed
+  不包含作品。
+- 历史导入作品没有站点账号,用 `authorName` 展示作者姓名;作者信息返回前统一清空邮箱与角色。
+
 ---
 
 ## 7. 接口设计
@@ -194,12 +210,13 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/feed/:page` | 首页混合流:文章与相册按更新时间混排,每页 10 条 |
+| GET | `/api/feed/:page` | 首页混合流:文章、相册与近半年社员作品按时间混排;第一页 20 条,之后每页 10 条;作品仅登录成员可见 |
 | GET | `/api/article/list/:page` | 文章分页 |
 | GET | `/api/article/info/:id` | 文章详情(含标签、专辑、本文相册、互动计数与名单) |
 | GET | `/api/tags` / `/api/tag/:id/articles` | 标签与标签下文章 |
 | GET | `/api/albums/:page` / `/api/album/:id` | 专辑(文章合集) |
 | GET | `/api/galleries` / `/api/gallery/:id` | 相册列表 / 详情(含图片、标签) |
+| GET | `/api/works/:page` / `/api/work/:id` | 作品专区 / 作品详情(**仅登录成员**,仅展示已通过审核的作品) |
 | GET | `/api/activities` / `/api/activity/:id` | 活动列表 / 详情(含作品与票数) |
 | GET | `/api/activity-work/:id` | 作品落地页 |
 | GET | `/api/comments/article/:id` | 文章评论 |
@@ -217,6 +234,7 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 | GET | `/api/member/tags` | 可用标签 |
 | GET | `/api/member/avatar-presets` | 预置头像列表(七牛 `avatars/anime/` 前缀) |
 | GET/POST | `/api/member/galleries`、`/gallery/:id`、`/gallery/save`、`/gallery/remove` | 成员相册(美图(可能)们) |
+| GET/POST | `/api/member/works`、`/work/edit/:id`、`/work/save`、`/work/remove` | 我的作品:列表、编辑回显、投稿/修改、删除 |
 | POST | `/api/member/article/save`、`remove` | 我的文章 |
 | POST | `/api/member/article/react` | 点赞 / 点踩 / 取消,返回最新互动数据 |
 | POST | `/api/member/article/gift` | 赠送礼物,返回最新互动数据 |
@@ -228,6 +246,8 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 ### 7.3 管理端(`/admin/api`,会话 + 管理员角色)
 
 文章、标签、专辑、相册、活动、用户、系统配置、站点信息、图片转发的完整增删改查。
+作品审核:`GET /admin/api/works`(按状态过滤)、`GET /admin/api/work/:id`、
+`POST /admin/api/work/review`(通过 / 不通过 + 意见)、`POST /admin/api/work/remove`。
 文章保存走统一的 `saveArticleCore`,成员与管理端复用同一套校验与副作用(标签、专辑计数、相册同步)。
 
 ---
@@ -272,7 +292,10 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 ### 9.1 读者端
 
 - 首页 `/api/feed/:page` 混合流:文章卡固定 154px 行高,相册卡跨两行(约 2 倍高),
-  `grid-auto-flow: dense` 回填充空隙。
+  `grid-auto-flow: dense` 回填充空隙。第一页取 20 条,之后每页 10 条;翻页按累计偏移切分,
+  不会重复或遗漏。
+- 登录成员的首页还会混入最近半年审核通过的作品:图片集复用相册扇形卡(悬停显示标题、作者、
+  张数),视频/音频用与文章卡同款布局,只多一个类型徽标。匿名访客的 feed 不含作品。
 - 相册以扇形卡片 `GalleryFanCard` 展示前 6 张,统一 `object-fit: cover`,不等比图片不变形;
   卡片加载 480px 缩略图。
 - 相册详情页:标签胶囊、缩略图墙(缩略图)、灯箱(原图,方向键 / Esc)。
@@ -302,6 +325,15 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 
 - `web/src/i18n/{zh,en}.js` 覆盖界面文案,不翻译内容。
 - 主题通过 `html[data-theme]` + CSS 变量切换,组件统一使用 `--fg / --card / --border / --accent` 等变量。
+
+### 9.5 作品专区
+
+- `/works`:仅登录成员可进,卡片网格展示封面(图片集取第一张)、类型徽标、标题、作者与日期。
+- `/work/:id`:作品标题、作者、类型徽标与 `WorkMedia`(图片集格子 / 音频播放器 / 视频 iframe),
+  下方是 Markdown 作品介绍。
+- 成员中心「我的作品」支持投稿、编辑、删除;编辑图片集上限 30 张,音频上限 10MB(七牛直传),
+  视频只收可解析的外链。
+- 管理端作品页默认展示待审核,可通过 / 不通过(必须填原因),也可直接删除。
 
 ---
 
@@ -349,12 +381,16 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 - **相册与文章共用标签**:减少一套标签管理;关联相册自动继承文章标签。
 - **成员与管理员共用保存逻辑**:`saveArticleCore` 统一校验与副作用,差异只在权限。
 - **首页混合流用 dense 网格**:保持时间序的同时减少空洞;窄屏退化为单列。
+- **作品只混入登录成员的 feed**:作品是社员内容,匿名首页不暴露;只取最近半年,并对图片数量与
+  简介长度做裁剪,避免首屏流量被作品图集拉高。
+- **首页第一页 20 条、之后每页 10 条**:首屏一次给足内容,减少翻页;后续页保持轻量。
 
 ---
 
 ## 12. 已知限制与后续方向
 
 - 相册标签不进公开的标签聚合页(标签页目前只列文章)。
+- 作品不参与标签、专辑与 RSS,只在作品专区与首页混合流中出现。
 - 首页相册卡不显示标签;相册标签只在详情页、成员列表与后台可见。
 - 预置头像清单内嵌在二进制里,新增头像需要重新发布。
 - 图片压缩会移除 EXIF(含拍摄方向),必要时可改为保留方向处理后压缩。
