@@ -31,10 +31,6 @@ function taglineOf(m) {
   return (m.tagline || '').trim() || t('reader.members.noTagline')
 }
 
-function isSelf(m) {
-  return !!(auth.user && auth.user.id === m.id)
-}
-
 function openJoin(m) {
   joinTarget.value = m
   joinForm.email = ''
@@ -94,7 +90,7 @@ onMounted(async () => {
     <div class="member-grid">
       <article v-for="m in members" :key="m.id" class="member-card tape">
         <button
-          v-if="!isSelf(m)"
+          v-if="!auth.isLoggedIn()"
           type="button"
           class="join-float"
           @click="openJoin(m)"
