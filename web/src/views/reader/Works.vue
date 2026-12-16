@@ -1,18 +1,26 @@
 <script setup>
 import { ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { fmtDate } from '@/utils/format'
+import BaseModal from '@/components/BaseModal.vue'
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 const auth = useAuthStore()
 const list = ref([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = 12
 const loading = ref(true)
+const claimOpen = ref(false)
+const claimTarget = ref(null)
+const claiming = ref(false)
+const claimError = ref('')
+const claimMsg = ref('')
 
 function coverOf(w) {
   return w.cover || (w.images && w.images[0]) || ''
@@ -48,6 +56,28 @@ function goPage(p) {
   router.push({ name: 'reader-works', query: { page: p } })
 }
 
+function openClaim(w) {
+  claimTarget.value = w
+  claimError.value = ''
+  claimOpen.value = true
+}
+
+async function confirmClaim() {
+  if (!claimTarget.value) return
+  claiming.value = true
+  claimError.value = ''
+  try {
+    await api.memberWorkClaim(claimTarget.value.id)
+    claimOpen.value = false
+    claimMsg.value = t('work.claimSuccess')
+    await load(page.value)
+  } catch (e) {
+    claimError.value = e.message || t('work.claimFailed')
+  } finally {
+    claiming.value = false
+  }
+}
+
 watch(() => route.query.page, (q) => load(Number(q) || 1))
 onMounted(() => {
   if (!auth.checked) auth.fetchMe()
@@ -65,12 +95,16 @@ onMounted(() => {
 
   <div v-if="loading" class="empty">{{ $t('common.loading') }}</div>
   <template v-else>
+    <p v-if="claimMsg" class="claim-notice">{{ claimMsg }}</p>
     <div v-if="list.length" class="work-grid">
       <router-link v-for="w in list" :key="w.id" class="work-card" :to="`/work/${w.id}`">
         <div class="work-cover">
           <img v-if="coverOf(w)" :src="coverOf(w)" alt="" loading="lazy" />
           <span v-else class="work-cover-icon">{{ typeIcon(w) }}</span>
           <span class="work-type-badge">{{ $t(typeLabel(w)) }}</span>
+          <button v-if="w.claimable" type="button" class="claim-pill" @click.prevent.stop="openClaim(w)">
+            {{ $t('work.claim') }}
+          </button>
         </div>
         <div class="work-body">
           <h3>{{ w.title }}</h3>
@@ -88,6 +122,18 @@ onMounted(() => {
       <button class="btn" :disabled="page * pageSize >= total" @click="goPage(page + 1)">{{ $t('reader.nextPage') }}</button>
     </nav>
   </template>
+
+  <BaseModal :open="claimOpen" :title="$t('work.claimTitle')" @close="claimOpen = false">
+    <p class="claim-text">{{ $t('work.claimConfirmText') }}</p>
+    <p class="muted claim-hint">{{ $t('work.claimHint') }}</p>
+    <p v-if="claimError" class="claim-error">{{ claimError }}</p>
+    <template #actions>
+      <button class="btn" @click="claimOpen = false">{{ $t('common.cancel') }}</button>
+      <button class="btn primary" :disabled="claiming" @click="confirmClaim">
+        {{ claiming ? $t('work.claiming') : $t('work.claimConfirm') }}
+      </button>
+    </template>
+  </BaseModal>
 </template>
 
 <style scoped>
@@ -103,8 +149,7 @@ onMounted(() => {
 .work-cover-icon { font-size: 46px; opacity: .9; }
 .work-type-badge {
   position: absolute; left: 10px; bottom: 10px; padding: 1px 8px; border-radius: 999px;
-  font-size: 12px; color: #fff; background: rgba(0, 0, 0, .55); backdrop-filter: blur(4px);
-}
+  font-size: 12px; color: #fff; background: rgba(0, 0, 0, .55); backdrop-filter: blur(4px);}
 .work-body { padding: 12px 14px 16px; }
 .work-body h3 {
   margin: 0 0 6px; font-size: 16px; line-height: 1.4; color: var(--fg);
@@ -112,4 +157,14 @@ onMounted(() => {
 }
 .work-card:hover h3 { color: var(--accent); }
 .work-meta { color: var(--muted); font-size: 12px; }
+.claim-pill {
+  position: absolute; top: 10px; right: 10px; padding: 3px 10px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .38); background: rgba(0, 0, 0, .55);
+  color: #fff; font-size: 12px; cursor: pointer; backdrop-filter: blur(4px);
+}
+.claim-pill:hover { background: linear-gradient(120deg, var(--accent), var(--accent-2)); border-color: transparent; }
+.claim-notice { color: var(--accent); font-size: 13px; margin: 0 0 12px; }
+.claim-text { margin: 0 0 8px; color: var(--fg); }
+.claim-hint { font-size: 12px; margin: 0; }
+.claim-error { color: #ff6b81; font-size: 13px; margin: 8px 0 0; }
 </style>

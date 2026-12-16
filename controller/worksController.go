@@ -250,6 +250,37 @@ func (ctrl MemberController) RemoveWork(c *gin.Context) {
 }
 
 /**
+ * ClaimWork 社员认领没有归属账号的历史作品。
+ * 条件更新保证多人同时认领时只有第一个人成功。
+ */
+func (ctrl MemberController) ClaimWork(c *gin.Context) {
+	u := ctrl.GetCacheUinfo(c)
+	workId, _ := strconv.Atoi(c.DefaultPostForm("id", "0"))
+	if workId <= 0 {
+		respFail(c, errCodeParam, "作品不存在")
+		return
+	}
+	row, err := new(Work).GetApprovedWorkInfo(workId)
+	if err != nil || row.Id == 0 {
+		respFail(c, errCodeNotFound, "作品不存在或尚未通过审核")
+		return
+	}
+	if row.AuthorId != 0 {
+		respFail(c, errCodeParam, "这部作品已经被认领了")
+		return
+	}
+	nickname := strings.TrimSpace(u.NickName)
+	if nickname == "" {
+		nickname = "社员"
+	}
+	if affected := new(Work).ClaimWork(workId, u.Id, nickname); affected == 0 {
+		respFail(c, errCodeParam, "这部作品已经被认领了")
+		return
+	}
+	respOK(c, gin.H{"claimed": true, "workId": workId})
+}
+
+/**
  * Works 后台作品列表,支持 status=pending|approved|rejected|all 过滤。
  */
 func (ctrl AdminApiController) Works(c *gin.Context) {

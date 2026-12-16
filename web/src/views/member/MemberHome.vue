@@ -19,6 +19,9 @@ const inviteLimit = ref(5)
 const inviteRemaining = ref(5)
 const generatingInvite = ref(false)
 const inviteMsg = ref('')
+const joinRequests = ref([])
+const joinMsg = ref('')
+const joinBusy = ref(0)
 const avatarPresets = ref([])
 const presetOpen = ref(false)
 const avatarUploading = ref(false)
@@ -65,8 +68,55 @@ onMounted(async () => {
   syncProfile()
   loadArticles()
   loadInvites()
+  loadJoinRequests()
   loadAvatarPresets()
 })
+
+async function loadJoinRequests() {
+  try {
+    joinRequests.value = (await api.memberJoinRequests()) || []
+  } catch (e) {
+    joinRequests.value = []
+  }
+}
+
+function joinStatusLabel(s) {
+  return {
+    pending: 'memberArea.joinPending',
+    approved: 'memberArea.joinApproved',
+    verified: 'memberArea.joinVerified',
+    rejected: 'memberArea.joinRejected',
+  }[s] || 'memberArea.joinPending'
+}
+
+async function approveJoin(row) {
+  joinMsg.value = ''
+  joinBusy.value = row.id
+  try {
+    await api.memberJoinApprove(row.id)
+    joinMsg.value = t('memberArea.joinMailSent')
+    await loadJoinRequests()
+  } catch (e) {
+    joinMsg.value = e.message || t('memberArea.joinActionFailed')
+  } finally {
+    joinBusy.value = 0
+  }
+}
+
+async function rejectJoin(row) {
+  if (!confirm(t('memberArea.joinRejectConfirm', { email: row.email }))) return
+  joinMsg.value = ''
+  joinBusy.value = row.id
+  try {
+    await api.memberJoinReject(row.id)
+    joinMsg.value = t('memberArea.joinRejectedMsg')
+    await loadJoinRequests()
+  } catch (e) {
+    joinMsg.value = e.message || t('memberArea.joinActionFailed')
+  } finally {
+    joinBusy.value = 0
+  }
+}
 
 async function loadAvatarPresets() {
   try {
@@ -311,6 +361,7 @@ async function copyInvite(code) {
       <a href="#profile" @click.prevent="goSection('profile')">{{ $t('memberArea.home') }}</a>
       <a href="#password" @click.prevent="goSection('password')">{{ $t('memberArea.passwordTitle') }}</a>
       <a href="#invites" @click.prevent="goSection('invites')">{{ $t('memberArea.inviteTitle') }}</a>
+      <a href="#joins" @click.prevent="goSection('joins')">{{ $t('memberArea.joinTitle') }}</a>
       <a href="#articles" @click.prevent="goSection('articles')">{{ $t('memberArea.myArticles') }}</a>
       <router-link to="/member/works">{{ $t('work.myWorks') }}</router-link>
     </aside>
@@ -380,6 +431,33 @@ async function copyInvite(code) {
       <button v-if="!c.used" class="btn small" @click="copyInvite(c.code)">{{ $t('memberArea.copy') }}</button>
     </div>
     <p v-if="!invites.length" class="muted" style="font-size:13px;margin:8px 0 0">{{ $t('memberArea.noInvites') }}</p>
+  </div>
+
+  <div class="panel" id="joins">
+    <div class="section-head" style="margin-bottom:12px">
+      <h2 style="margin:0">{{ $t('memberArea.joinTitle') }}</h2>
+      <span class="muted" style="font-size:13px">{{ $t('memberArea.joinHint') }}</span>
+    </div>
+    <p v-if="joinMsg" class="muted" style="font-size:13px">{{ joinMsg }}</p>
+    <div v-for="r in joinRequests" :key="r.id" class="list-row">
+      <div class="grow">
+        <b>{{ r.email }}</b>
+        <span class="badge" style="margin-left:8px">{{ $t(joinStatusLabel(r.status)) }}</span>
+        <div class="muted" style="font-size:13px">{{ fmtDate(r.createTime, true) }}</div>
+      </div>
+      <template v-if="r.status === 'pending'">
+        <button class="btn small primary" :disabled="joinBusy === r.id" @click="approveJoin(r)">
+          {{ $t('memberArea.joinAccept') }}
+        </button>
+        <button class="btn small ghost" :disabled="joinBusy === r.id" @click="rejectJoin(r)">
+          {{ $t('memberArea.joinRejectBtn') }}
+        </button>
+      </template>
+      <button v-else-if="r.status === 'approved'" class="btn small" :disabled="joinBusy === r.id" @click="approveJoin(r)">
+        {{ $t('memberArea.joinResend') }}
+      </button>
+    </div>
+    <p v-if="!joinRequests.length" class="empty">{{ $t('memberArea.joinEmpty') }}</p>
   </div>
 
   <div class="panel" id="articles">

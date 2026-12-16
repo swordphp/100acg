@@ -147,6 +147,26 @@ func SendPasswordReset(conf map[string]string, to, link string, validMinutes int
     return sendMail(smtpFromConf(conf), to, subject, body)
 }
 
+// SendJoinVerification 发送入伙验证邮件,正文包含一次性验证链接。
+func SendJoinVerification(conf map[string]string, to, inviter, link string, validHours int) error {
+    if !SMTPConfigured(conf) {
+        return errors.New("邮件服务未配置")
+    }
+    siteName := strings.TrimSpace(conf["sitename"])
+    if siteName == "" {
+        siteName = "100ACG"
+    }
+    if inviter == "" {
+        inviter = "社团成员"
+    }
+    subject := siteName + " 入伙验证"
+    body := "您好!\r\n\r\n" + inviter + " 同意了你加入 " + siteName + " 的申请。\r\n\r\n" +
+        "请在 " + strconv.Itoa(validHours) + " 小时内打开下面的链接完成验证,验证后即可登录:\r\n\r\n" +
+        link + "\r\n\r\n" +
+        "该链接只能使用一次。如果不是您本人申请,请忽略本邮件。\r\n"
+    return sendMail(smtpFromConf(conf), to, subject, body)
+}
+
 // SendVerificationCode 发送注册验证口令邮件(口令为两个动漫角色名)
 func SendVerificationCode(conf map[string]string, to, code string) error {
     if !SMTPConfigured(conf) {

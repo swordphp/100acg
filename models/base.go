@@ -284,6 +284,7 @@ func autoMigrate(db *gorm.DB) {
 		&ActivityVote{},
 		&Work{},
 		&InviteCode{},
+		&JoinRequest{},
 		&PasswordReset{},
 		&RelationArticleAlbums{},
 		&RelationArticleTags{},

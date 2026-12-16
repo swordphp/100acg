@@ -140,7 +140,8 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 | Gallery | `happyblog_tblGallery` | **相册**(照片集合);`articleId=0` 为独立相册,`>0` 挂在文章下 |
 | GalleryImage | `happyblog_tblGalleryImage` | 相册图片:`galleryId`、`url`、`sort` |
 | GalleryTag | `happyblog_tblGalleryTag` | 相册 ↔ 标签 关联 |
-| Work | `happyblog_tblWork` | 社员作品:`type`(images / audio / video)、图片数组、音频/视频地址、`authorName`(历史作者)、审核状态与意见 |
+| Work | `happyblog_tblWork` | 社员作品:`type`(images / audio / video)、图片数组、音频/视频地址、`authorName`(历史作者)、审核状态与意见、`claimTime`(认领时间) |
+| JoinRequest | `happyblog_tblJoinRequest` | 求入伙申请:邮箱、密码摘要、被点名成员、状态、一次性验证令牌 |
 | Comment | `happyblog_tblComment` | 文章评论 |
 | ArticleReaction | `happyblog_tblArticleReaction` | 文章点赞 / 点踩,每人每篇一条,`like` / `dislike` 互斥 |
 | ArticleGift | `happyblog_tblArticleGift` | 文章礼物,每送一次一条,记录礼物品类 |
@@ -193,6 +194,21 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
   视频/音频走文章式卡片;单条作品最多带 6 张图与 200 字简介,控制首屏流量。匿名读者的 feed
   不包含作品。
 - 历史导入作品没有站点账号,用 `authorName` 展示作者姓名;作者信息返回前统一清空邮箱与角色。
+- **作品认领**:`authorId=0` 的已通过作品视为无主,作品列表与详情返回 `claimable=true`。
+  社员在作品卡或详情页确认「我用社员身份担保，这作品是俺的」后,`ClaimWork` 以
+  `WHERE authorId = 0` 条件更新把作品归到当前账号,作者显示改为认领人昵称,并记录 `claimTime`。
+  条件更新保证并发认领只有一人成功;已归属作品不再显示认领入口。
+
+### 6.5 求入伙申请
+
+- 成员墙每张卡片有「求 TA 拉我入伙」按钮,访客填写邮箱与密码即可提交,头像使用默认(空)。
+- 申请写入 `happyblog_tblJoinRequest`,只保存 `md5(密码 + salt)` 摘要,不保存明文密码。
+- 只有被点名的成员能在个人中心看到并处理:同意后向申请邮箱发送 72 小时有效的一次性验证链接;
+  拒绝则结束该申请。已同意的申请可重发邮件。
+- 验证链接只保存 SHA-256 摘要;验证通过时在事务里创建 `User`(角色 member、`emailVerify=1`、
+  昵称取邮箱前缀、默认头像),并把申请标记为 `verified`,同时写入会话直接登录。
+- 邮箱已注册、已有待处理/待验证申请、30 秒内重复提交会被拦截;验证链接过期、已使用或邮箱在
+  验证前被注册都会失败。
 
 ---
 
@@ -217,6 +233,8 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 | GET | `/api/albums/:page` / `/api/album/:id` | 专辑(文章合集) |
 | GET | `/api/galleries` / `/api/gallery/:id` | 相册列表 / 详情(含图片、标签) |
 | GET | `/api/works/:page` / `/api/work/:id` | 作品专区 / 作品详情(**仅登录成员**,仅展示已通过审核的作品) |
+| POST | `/api/auth/join-request` | 向某位成员提交入伙申请(公开) |
+| GET | `/api/auth/join-verify` | 验证入伙邮件,创建账号并登录 |
 | GET | `/api/activities` / `/api/activity/:id` | 活动列表 / 详情(含作品与票数) |
 | GET | `/api/activity-work/:id` | 作品落地页 |
 | GET | `/api/comments/article/:id` | 文章评论 |
@@ -235,6 +253,8 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 | GET | `/api/member/avatar-presets` | 预置头像列表(七牛 `avatars/anime/` 前缀) |
 | GET/POST | `/api/member/galleries`、`/gallery/:id`、`/gallery/save`、`/gallery/remove` | 成员相册(美图(可能)们) |
 | GET/POST | `/api/member/works`、`/work/edit/:id`、`/work/save`、`/work/remove` | 我的作品:列表、编辑回显、投稿/修改、删除 |
+| POST | `/api/member/work/claim` | 认领没有归属账号的历史作品 |
+| GET/POST | `/api/member/join-requests`、`/join-approve`、`/join-reject` | 求入伙申请:列表、同意(发验证邮件)、拒绝 |
 | POST | `/api/member/article/save`、`remove` | 我的文章 |
 | POST | `/api/member/article/react` | 点赞 / 点踩 / 取消,返回最新互动数据 |
 | POST | `/api/member/article/gift` | 赠送礼物,返回最新互动数据 |
@@ -300,6 +320,8 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
   卡片加载 480px 缩略图。
 - 相册详情页:标签胶囊、缩略图墙(缩略图)、灯箱(原图,方向键 / Esc)。
 - 双主题(霓虹暗色 / 清爽浅色)与中英切换,存 localStorage。
+- 成员墙每张卡片右上角浮着「求 TA 拉我入伙」:点击弹出邮箱 + 密码表单,提交后申请进入被点名
+  成员的个人中心;弹窗使用通用 `BaseModal`,与作品认领确认共用。
 - 文章可见性在前端只影响显隐,真正的约束在服务端。
 
 ### 9.2 成员中心
@@ -312,6 +334,8 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 - 头像:预置头像选择 + 上传裁剪(圆形取景、拖动平移、滑杆缩放,导出 320×320 JPEG)。
 - 写文章页**只发布文章**:相册统一在「美图(可能)们」创建,页面仅保留入口提示。
 - 美图(可能)们:独立相册的创建、编辑、排序、删除、标签、可见范围;关联文章的相册只读。
+- 求入伙申请:个人中心单独一栏,按状态展示待处理 / 待邮箱验证 / 已入伙 / 已拒绝;
+  待处理的提供「拉兄弟一把」「阁下是哪位」,已同意的提供「重发验证邮件」。
 
 ### 9.3 管理端
 
@@ -328,9 +352,10 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 
 ### 9.5 作品专区
 
-- `/works`:仅登录成员可进,卡片网格展示封面(图片集取第一张)、类型徽标、标题、作者与日期。
+- `/works`:仅登录成员可进,卡片网格展示封面(图片集取第一张)、类型徽标、标题、作者与日期;
+  无主作品卡片右上角显示「认领」,确认担保文案后直接归属当前社员。
 - `/work/:id`:作品标题、作者、类型徽标与 `WorkMedia`(图片集格子 / 音频播放器 / 视频 iframe),
-  下方是 Markdown 作品介绍。
+  下方是 Markdown 作品介绍;无主作品在头部显示认领按钮。
 - 成员中心「我的作品」支持投稿、编辑、删除;编辑图片集上限 30 张,音频上限 10MB(七牛直传),
   视频只收可解析的外链。
 - 管理端作品页默认展示待审核,可通过 / 不通过(必须填原因),也可直接删除。
@@ -384,6 +409,9 @@ Gin HTTP 服务 (默认 :8888, FRP 反代)
 - **作品只混入登录成员的 feed**:作品是社员内容,匿名首页不暴露;只取最近半年,并对图片数量与
   简介长度做裁剪,避免首屏流量被作品图集拉高。
 - **首页第一页 20 条、之后每页 10 条**:首屏一次给足内容,减少翻页;后续页保持轻量。
+- **入伙先由成员同意,再用邮箱验证**:申请阶段不建账号;验证通过才创建 `User` 并登录,
+  避免无效账号堆积,也让被点名的成员承担第一道把关。
+- **作品认领直接归属**:按需求不做冒领复核,用条件更新保证并发安全;归属后作者显示改为认领人昵称。
 
 ---
 

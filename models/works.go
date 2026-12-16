@@ -66,11 +66,15 @@ type Work struct {
 	ReviewNote string     `gorm:"column:reviewNote;size:500" json:"reviewNote"`
 	ReviewerId int        `gorm:"column:reviewerId" json:"-"`
 	ReviewTime *time.Time `gorm:"column:reviewTime" json:"reviewTime"`
+	// ClaimTime 记录历史作品被社员认领的时间;为空表示尚未认领
+	ClaimTime  *time.Time `gorm:"column:claimTime" json:"claimTime"`
 	CreateTime time.Time  `gorm:"column:createTime" json:"createTime"`
 	UpdateTime time.Time  `gorm:"column:updateTime" json:"updateTime"`
 	// 以下字段由视频链接解析得到,仅用于接口返回,不落库
 	VideoPlatform string `gorm:"-" json:"videoPlatform,omitempty"`
 	VideoEmbed    string `gorm:"-" json:"videoEmbed,omitempty"`
+	// Claimable 表示作品还没有归属账号,当前登录成员可以认领
+	Claimable bool `gorm:"-" json:"claimable"`
 }
 
 func (Work) TableName() string {
@@ -82,6 +86,7 @@ func (model Work) FillDerived() Work {
 	if model.Images == nil {
 		model.Images = []string{}
 	}
+	model.Claimable = model.AuthorId == 0 && model.Status == WorkStatusApproved
 	if model.Type == WorkTypeVideo {
 		if platform, embed, err := ParseVideoLink(model.VideoUrl); err == nil {
 			model.VideoPlatform = platform
@@ -320,6 +325,25 @@ func (model Work) ReviewWork(id int, status string, note string, reviewerId int)
 	})
 	if db.Error != nil {
 		Logf("review work err", "%v", db.Error)
+		return 0
+	}
+	return db.RowsAffected
+}
+
+// ClaimWork 把无主的历史作品认领到当前成员名下。
+// 只有已通过审核且 authorId=0 的作品可认领;条件更新保证并发认领时只有一人成功。
+func (model Work) ClaimWork(id, userId int, nickname string) (affectRows int64) {
+	now := time.Now()
+	db := ConnInstance.Model(&model).
+		Where("id = ? AND status = ? AND authorId = 0", id, WorkStatusApproved).
+		Updates(map[string]interface{}{
+			"authorId":   userId,
+			"authorName": nickname,
+			"claimTime":  &now,
+			"updateTime": now,
+		})
+	if db.Error != nil {
+		Logf("claim work err", "%v", db.Error)
 		return 0
 	}
 	return db.RowsAffected
