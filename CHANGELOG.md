@@ -15,6 +15,10 @@
   - 作品专区与作品详情对没有归属账号的历史作品显示「认领」按钮。
   - 确认「我用社员身份担保，这作品是俺的」后直接归属当前社员，作者显示改为认领人昵称，并出现在「我的作品」。
   - 条件更新避免并发重复认领；已经归属的作品不能再认领。
+- **数据库每日备份**
+  - 新增 `deploy/backup_db.py`：SQLite 在线备份 API 取一致性快照、`integrity_check` 校验、gzip 压缩，上传七牛私有桶 `100acg`(华南-广东)的 `backup/db/` 前缀，并回查云端文件大小。
+  - 本地与云端各保留最近 7 份，更早的自动清理；清理只针对本脚本产出的 `happyblog-YYYYMMDD.db.gz`，不碰同前缀的其他文件。
+  - 新增 `deploy/100acg-backup.service` + `deploy/100acg-backup.timer`：每天 03:30 运行，`Persistent=true` 支持关机后补跑；AK/SK 运行时从站点配置读取，不写进脚本。部署说明见 `deploy/README.md`。
 
 ### 变更
 

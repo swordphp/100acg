@@ -1,0 +1,36 @@
+# 100ACG 数据库每日备份 —— systemd 服务
+#
+# 部署位置:
+#   脚本  /data/100acg/scripts/backup_db.py
+#   本地备份 /data/100acg/backups/db(保留 7 份)
+#   日志  /data/100acg/backups/backup.log
+#
+# 安装:
+#   sudo install -m 0755 deploy/backup_db.py /data/100acg/scripts/backup_db.py
+#   sudo install -m 0644 deploy/100acg-backup.service deploy/100acg-backup.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now 100acg-backup.timer
+# 立即跑一次:
+#   sudo systemctl start 100acg-backup.service
+
+[Unit]
+Description=100ACG 数据库每日备份(SQLite 快照 + 七牛云)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=acg
+Group=acg
+WorkingDirectory=/data/100acg
+# 七牛的 AK/SK 由脚本自己从 configs/webconfig.yaml 读取,不放进 unit
+Environment=ACBG_DB=/data/100acg/happyblog.db
+Environment=ACBG_BUCKET=100acg
+Environment=ACBG_ZONE=ZoneHuanan
+Environment=ACBG_KEEP=7
+ExecStart=/usr/bin/python3 /data/100acg/scripts/backup_db.py
+# 备份里有成员数据,只给 acg 自己读
+UMask=0077
+# 备份是小 IO,别和站点抢资源
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30min

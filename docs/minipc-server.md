@@ -320,3 +320,32 @@ curl -I https://100acg.cc           # 外网连通性
 | SSH 私钥 | 本地 Windows 用户 `~/.ssh/` | — |
 
 建议：阿里云 RAM 用户只授权 `AliyunDNSFullAccess`，不要给更多权限。
+
+---
+
+## 12. 数据库每日备份
+
+2026-12-16 起，小主机每天自动备份 SQLite 数据库，本地与七牛各留 7 份。
+
+| 项目 | 值 |
+|---|---|
+| 定时 | `100acg-backup.timer`，每天 03:30（`Persistent=true`，关机错过会补跑） |
+| 服务 | `100acg-backup.service`（oneshot，`User=acg`） |
+| 脚本 | `/data/100acg/scripts/backup_db.py`（仓库 `deploy/backup_db.py`） |
+| 本地 | `/data/100acg/backups/db/happyblog-YYYYMMDD.db.gz`，保留 7 份 |
+| 云端 | 七牛桶 `100acg`（华南-广东）前缀 `backup/db/`，保留 7 份 |
+| 日志 | `/data/100acg/backups/backup.log` |
+
+- 七牛 AK/SK 运行时从 `/data/100acg/configs/webconfig.yaml` 的 `qiniuoss` 段读取，**脚本和 systemd unit 里都没有密钥**。
+- 桶是**私有**的，匿名访问返回 `401 download token not specified`；取回备份请用七牛控制台或带签名的链接。
+- 快照走 SQLite 在线备份 API，备份时站点不用停；上传后会回查云端文件大小是否与本地一致。
+
+常用命令：
+
+```bash
+systemctl list-timers 100acg-backup.timer       # 下次运行时间
+sudo systemctl start 100acg-backup.service      # 立刻备份一次
+journalctl -u 100acg-backup.service -n 30 --no-pager
+```
+
+还原步骤见仓库 `deploy/README.md` 的「0.1 每日数据库备份」。

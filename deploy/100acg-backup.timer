@@ -1,0 +1,16 @@
+# 100ACG 数据库每日备份 —— 定时器
+#
+# 每天凌晨 3:30 跑一次(带宽最闲的时候),最多随机推迟 10 分钟;
+# Persistent=true 表示小主机错过运行时间(比如关机)后,开机补跑一次。
+
+[Unit]
+Description=每天 03:30 备份 100ACG 数据库
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+RandomizedDelaySec=600
+Unit=100acg-backup.service
+
+[Install]
+WantedBy=timers.target

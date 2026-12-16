@@ -36,6 +36,51 @@ sudo systemctl daemon-reload && sudo systemctl enable --now 100acg
 
 > 注意:程序内置 SQLite 已开启 WAL + `synchronous=NORMAL`,适合机械盘。
 
+### 0.1 每日数据库备份(本地 7 份 + 七牛 7 份)
+
+小主机上跑一个 systemd timer,每天凌晨 3:30 把数据库快照、压缩、推到七牛存储桶 `100acg`(华南-广东),本地和云端各保留最近 7 份。
+
+- **脚本**:[`backup_db.py`](backup_db.py) —— 用 SQLite 在线备份 API 取一致性快照(服务不用停),`pragma integrity_check` 通过后 gzip,再表单上传并回查云端文件大小。
+- **定时**:[`100acg-backup.service`](100acg-backup.service) + [`100acg-backup.timer`](100acg-backup.timer)(`OnCalendar=*-*-* 03:30:00`,`Persistent=true`,关机错过会在开机后补跑)。
+- **七牛的 AK/SK 不写进脚本**:运行时从 `/data/100acg/configs/webconfig.yaml` 的 `qiniuoss.ak / qiniuoss.sk` 读取,和站点共用一套密钥。
+
+安装:
+
+```bash
+sudo install -d -o acg -g acg /data/100acg/scripts /data/100acg/backups/db
+sudo install -m 0755 deploy/backup_db.py /data/100acg/scripts/backup_db.py
+sudo install -m 0644 deploy/100acg-backup.service deploy/100acg-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now 100acg-backup.timer
+```
+
+手动跑一次 / 查看状态:
+
+```bash
+sudo systemctl start 100acg-backup.service
+systemctl list-timers 100acg-backup.timer
+journalctl -u 100acg-backup.service -n 30 --no-pager
+```
+
+产物:
+
+| 位置 | 内容 |
+| --- | --- |
+| `/data/100acg/backups/db/happyblog-YYYYMMDD.db.gz` | 本地快照,保留 7 份 |
+| `100acg:backup/db/happyblog-YYYYMMDD.db.gz` | 云端副本,保留 7 份 |
+| `/data/100acg/backups/backup.log` | 运行日志 |
+
+还原(停服务后覆盖回去,再把 `-wal` / `-shm` 删掉):
+
+```bash
+sudo systemctl stop 100acg
+gunzip -c /data/100acg/backups/db/happyblog-20261216.db.gz > /tmp/restore.db
+sudo install -o acg -g acg -m 0644 /tmp/restore.db /data/100acg/happyblog.db
+sudo rm -f /data/100acg/happyblog.db-wal /data/100acg/happyblog.db-shm
+sudo systemctl start 100acg
+```
+
+> 桶是私有的,匿名访问会返回 `401 download token not specified`;从云端取回备份请在七牛控制台下载,或自己生成带签名的链接。脚本默认不加密,所以别把桶改成公开读。
+
 ## 1. systemd(自己的 VPS / 服务器)
 
 见 [happyblog.service](happyblog.service),文件顶部有完整安装步骤。要点:
