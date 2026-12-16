@@ -43,8 +43,8 @@ func trimWorkForFeed(w Work) Work {
 }
 
 /**
- * Feed 返回首页混合流:可见文章、可见相册与近半年社员作品按时间倒序混排,分页大小 10。
- * 作品仅登录成员可见,匿名读者拿到的仍是纯文章/相册流。
+ * Feed 返回首页混合流:可见文章、可见相册与近半年社员作品按时间倒序混排。
+ * 第一页展示 20 条,之后每页 10 条;作品仅登录成员可见,匿名读者拿到的仍是纯文章/相册流。
  */
 func (PublicApi) Feed(c *gin.Context) {
 	page, _ := strconv.Atoi(c.Param("page"))
@@ -55,7 +55,16 @@ func (PublicApi) Feed(c *gin.Context) {
 		page = 50
 	}
 	const perPage = 10
-	limit := page*perPage + 1
+	const firstPagePerPage = 20
+	size := perPage
+	offset := 0
+	if page == 1 {
+		size = firstPagePerPage
+	} else {
+		offset = firstPagePerPage + (page-2)*perPage
+	}
+	// 各数据源都从头取到本页末尾,合并排序后再切出当前页
+	limit := offset + size + 1
 
 	viewer := currentArticleViewer(c)
 	articles, _ := new(Article).GetPublishedArticlesForFeed(viewer, limit)
@@ -89,18 +98,18 @@ func (PublicApi) Feed(c *gin.Context) {
 		return items[i].Id > items[j].Id
 	})
 
-	start := (page - 1) * perPage
+	start := offset
 	if start > len(items) {
 		start = len(items)
 	}
-	end := start + perPage
+	end := start + size
 	if end > len(items) {
 		end = len(items)
 	}
 	respOK(c, gin.H{
 		"items":   items[start:end],
 		"page":    page,
-		"perPage": perPage,
+		"perPage": size,
 		"hasMore": len(items) > end,
 	})
 }
