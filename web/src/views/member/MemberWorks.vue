@@ -286,6 +286,14 @@ onMounted(load)
 .remind-wait { font-size: 12px; color: var(--muted); }
 .g-preview-head h3 { margin: 0 0 6px; color: var(--fg); }
 .g-preview-desc { white-space: pre-wrap; margin: 12px 0 0; font-size: 14px; line-height: 1.6; color: var(--fg-soft); }
-.dr-link { opacity: 0.55; font-size: 12px; }
-.dr-link:hover { opacity: 1; }
+.dr-link {
+  opacity: 0.08;
+  font-size: 11px;
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 2px 6px;
+  transition: opacity .35s ease;
+}
+.dr-link:hover { opacity: 0.85; }
 </style>
