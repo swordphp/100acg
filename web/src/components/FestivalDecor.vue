@@ -6,38 +6,23 @@ const festival = ref(null)
 const closed = ref(false)
 let timer = null
 
-function storageKey(f) {
-  const y = new Date().getFullYear()
-  return `100acg_festival_closed_${y}_${f.id}`
-}
-
 function detect() {
+  const prevId = festival.value ? festival.value.id : null
   const f = getActiveFestival(new Date(), window.location.search)
   festival.value = f
-  if (f) {
-    try {
-      const override = new URLSearchParams(window.location.search).get('festival')
-      closed.value = override ? false : localStorage.getItem(storageKey(f)) === '1'
-    } catch (e) {
-      closed.value = false
-    }
-  } else {
+  // 不再读取 localStorage，每次访问/刷新默认展示；仅在同一页面内手动关闭后，
+  // 直到切换为新节日或下次访问时才会重新出现。
+  if (!f || f.id !== prevId) {
     closed.value = false
   }
 }
 
 function closeDecor() {
   closed.value = true
-  if (festival.value) {
-    try { localStorage.setItem(storageKey(festival.value), '1') } catch (e) { /* ignore */ }
-  }
 }
 
 function reopenDecor() {
   closed.value = false
-  if (festival.value) {
-    try { localStorage.removeItem(storageKey(festival.value)) } catch (e) { /* ignore */ }
-  }
 }
 
 // 主题色微调：通过 CSS 变量给全站叠加轻微节日氛围，并广播给 WaveDivider 等组件
@@ -45,11 +30,17 @@ watch([festival, closed], ([f, isClosed]) => {
   const root = document.documentElement
   if (f && !isClosed) {
     root.setAttribute('data-festival', f.id)
+    root.removeAttribute('data-festival-closed')
     root.style.setProperty('--festival-accent', f.accent)
     root.style.setProperty('--festival-wave-1', f.waveColor || f.accent)
     root.style.setProperty('--festival-wave-2', f.waveColor2 || f.accent)
   } else {
     root.removeAttribute('data-festival')
+    if (isClosed) {
+      root.setAttribute('data-festival-closed', '1')
+    } else {
+      root.removeAttribute('data-festival-closed')
+    }
     root.style.removeProperty('--festival-accent')
     root.style.removeProperty('--festival-wave-1')
     root.style.removeProperty('--festival-wave-2')

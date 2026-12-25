@@ -7,25 +7,8 @@ defineProps({ compact: Boolean })
 const activeFestival = ref(null)
 
 function syncFromEnv() {
-  const rootFestival = document.documentElement.getAttribute('data-festival')
-  if (!rootFestival) {
-    // 若用户已关闭节日装饰，保持原样
-    const f = getActiveFestival(new Date(), window.location.search)
-    if (f) {
-      try {
-        const override = new URLSearchParams(window.location.search).get('festival')
-        const y = new Date().getFullYear()
-        const isClosed = !override && localStorage.getItem(`100acg_festival_closed_${y}_${f.id}`) === '1'
-        activeFestival.value = isClosed ? null : f
-      } catch (e) {
-        activeFestival.value = f
-      }
-    } else {
-      activeFestival.value = null
-    }
-    return
-  }
-  activeFestival.value = getActiveFestival(new Date(), window.location.search)
+  const isClosed = document.documentElement.getAttribute('data-festival-closed') === '1'
+  activeFestival.value = isClosed ? null : getActiveFestival(new Date(), window.location.search)
 }
 
 function onToggle(ev) {
