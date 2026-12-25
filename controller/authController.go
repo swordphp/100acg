@@ -88,7 +88,10 @@ func (ctrl AuthController) Me(c *gin.Context) {
 		respOK(c, gin.H{"user": nil})
 		return
 	}
-	respOK(c, gin.H{"user": u})
+	if fresh, err := new(User).GetUserById(u.Id); err == nil && fresh.Id != 0 {
+		u = fresh
+	}
+	respOK(c, gin.H{"user": u.FillDarkRoom()})
 }
 
 // Register 邀请码注册(创建 member 账号并自动登录)。

@@ -37,6 +37,19 @@ async function changeRole(row, role) {
   }
 }
 
+async function toggleDarkRoom(row) {
+  const next = !(row.inDarkRoom === 1)
+  try {
+    await api.adminUserDarkRoom(row.id, next)
+    row.inDarkRoom = next ? 1 : 0
+    if (!next) row.darkRoomUntil = null
+    row.darkRoomActive = next || row.role === 'admin'
+    ElMessage.success(next ? '已拉入小黑屋' : '已移出小黑屋')
+  } catch (e) {
+    ElMessage.error(e.message || t('common.saveFailed'))
+  }
+}
+
 async function resetPassword(row) {
   try {
     await ElMessageBox.confirm(
@@ -117,6 +130,20 @@ async function submitCreate() {
           <el-option label="管理员" value="admin" />
           <el-option label="成员" value="member" />
         </el-select>
+      </template>
+    </el-table-column>
+    <el-table-column label="小黑屋" width="190">
+      <template #default="{ row }">
+        <template v-if="row.role === 'admin'">
+          <el-tag size="small" type="info">管理员常驻</el-tag>
+        </template>
+        <template v-else>
+          <el-tag v-if="row.inDarkRoom === 1" size="small" type="danger" style="margin-right: 6px;">已拉入</el-tag>
+          <el-tag v-else-if="row.darkRoomActive && row.darkRoomUntil" size="small" type="warning" style="margin-right: 6px;">自助至 {{ fmtDate(row.darkRoomUntil, true) }}</el-tag>
+          <el-button link size="small" :type="row.inDarkRoom === 1 ? 'success' : 'warning'" @click="toggleDarkRoom(row)">
+            {{ row.inDarkRoom === 1 ? '移出' : '拉入' }}
+          </el-button>
+        </template>
       </template>
     </el-table-column>
     <el-table-column :label="$t('user.registerTime')" width="170">

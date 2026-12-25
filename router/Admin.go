@@ -77,6 +77,7 @@ func AdminRouter(router *gin.Engine) {
 		api.GET("/users", CUsers.Users)
 		api.POST("/user/create", CUsers.UserCreate)
 		api.POST("/user/role", CAdminApi.UserRole)
+		api.POST("/user/darkroom", CAdminApi.UserDarkRoom)
 		api.POST("/user/reset-password", CAdminApi.UserResetPassword)
 		api.POST("/user/remove", CAdminApi.UserRemove)
 

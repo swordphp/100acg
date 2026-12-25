@@ -78,6 +78,10 @@ async function confirmClaim() {
       <h1>{{ work.title }}</h1>
       <div class="post-meta">
         {{ work.authorName || (work.authorInfo && work.authorInfo.nickName) || $t('work.anonymous') }} · {{ fmtDate(work.createTime, true) }}
+        <template v-if="work.guarantorId">
+          · {{ $t('work.guarantor') }}：{{ (work.guarantorInfo && work.guarantorInfo.nickName) || ('#' + work.guarantorId) }}
+          <span v-if="work.selfGuaranteed">（{{ $t('work.selfGuaranteeTag') }}）</span>
+        </template>
       </div>
       <div v-if="work.claimable" class="claim-row">
         <button class="btn primary" @click="openClaim">{{ $t('work.claim') }}</button>

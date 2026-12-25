@@ -153,6 +153,15 @@ onMounted(() => load(1))
     <el-table-column :label="$t('work.author')" width="120">
       <template #default="{ row }">{{ row.authorName || (row.authorInfo && row.authorInfo.nickName) }}</template>
     </el-table-column>
+    <el-table-column :label="$t('work.guarantor')" width="140">
+      <template #default="{ row }">
+        <span v-if="row.guarantorId">
+          {{ (row.guarantorInfo && row.guarantorInfo.nickName) || ('#' + row.guarantorId) }}
+          <el-tag v-if="row.selfGuaranteed" size="small" type="info">{{ $t('work.selfGuaranteeTag') }}</el-tag>
+        </span>
+        <span v-else class="muted">-</span>
+      </template>
+    </el-table-column>
     <el-table-column :label="$t('work.type')" width="90">
       <template #default="{ row }">{{ $t(typeLabel(row.type)) }}</template>
     </el-table-column>
@@ -191,6 +200,11 @@ onMounted(() => load(1))
         <div class="muted">
           {{ preview.authorName || (preview.authorInfo && preview.authorInfo.nickName) }} · {{ fmtDate(preview.createTime, true) }}
           · {{ $t(typeLabel(preview.type)) }}
+          <template v-if="preview.guarantorId">
+            · {{ $t('work.guarantor') }}：{{ (preview.guarantorInfo && preview.guarantorInfo.nickName) || ('#' + preview.guarantorId) }}
+            <span v-if="preview.selfGuaranteed">（{{ $t('work.selfGuaranteeTag') }}）</span>
+          </template>
+          <template v-if="preview.lastRemindAt"> · {{ $t('work.lastRemind') }}：{{ fmtDate(preview.lastRemindAt, true) }}</template>
         </div>
         <div class="muted" v-if="preview.reviewNote">{{ $t('work.reviewNote') }}:{{ preview.reviewNote }}</div>
       </div>

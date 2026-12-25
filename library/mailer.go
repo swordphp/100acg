@@ -167,6 +167,45 @@ func SendJoinVerification(conf map[string]string, to, inviter, link string, vali
     return sendMail(smtpFromConf(conf), to, subject, body)
 }
 
+// SendWorkReviewNotify 发送作品待审核/催审核通知邮件。
+// isRemind 为 true 时使用催审核标题与文案。
+func SendWorkReviewNotify(conf map[string]string, to, workTitle, authorName, guarantorName, siteURL string, isRemind bool) error {
+	if !SMTPConfigured(conf) {
+		return errors.New("邮件服务未配置")
+	}
+	siteName := strings.TrimSpace(conf["sitename"])
+	if siteName == "" {
+		siteName = "100ACG"
+	}
+	if authorName == "" {
+		authorName = "社员"
+	}
+	var subject string
+	var intro string
+	if isRemind {
+		subject = siteName + " 催审核：" + workTitle
+		intro = "作者 " + authorName + " 催促审核以下待审核作品（已超过 12 小时未处理）："
+	} else {
+		subject = siteName + " 新作品待审核：" + workTitle
+		intro = "社员 " + authorName + " 提交了新作品，请及时审核："
+	}
+	guarantorLine := "担保人：未指定（需管理员审核）\r\n"
+	if guarantorName != "" {
+		guarantorLine = "担保人：" + guarantorName + "\r\n"
+	}
+	linkLine := ""
+	if strings.TrimSpace(siteURL) != "" {
+		linkLine = "\r\n请前往查看并审核：\r\n" + strings.TrimRight(siteURL, "/") + "/member/works\r\n"
+	}
+	body := "您好！\r\n\r\n" + intro + "\r\n\r\n" +
+		"作品标题：" + workTitle + "\r\n" +
+		"作者：" + authorName + "\r\n" +
+		guarantorLine +
+		linkLine +
+		"\r\n（如果是您指定的担保作品，请在「我的空间 → 我的作品 → 待我担保审核」处理；管理员也可在后台「作品审核」中处理。）\r\n"
+	return sendMail(smtpFromConf(conf), to, subject, body)
+}
+
 // SendVerificationCode 发送注册验证口令邮件(口令为两个动漫角色名)
 func SendVerificationCode(conf map[string]string, to, code string) error {
     if !SMTPConfigured(conf) {

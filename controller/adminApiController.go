@@ -383,6 +383,21 @@ func saveArticleCore(c *gin.Context, actor User, allowOthers bool, articleType s
 	return articleId, nil
 }
 
+// UserDarkRoom 管理员将社员拉入或移出小黑屋(in=1 拉入 / in=0 移出)。
+func (ctrl AdminApiController) UserDarkRoom(c *gin.Context) {
+	id, _ := strconv.Atoi(c.DefaultPostForm("id", "0"))
+	inVal := strings.TrimSpace(c.DefaultPostForm("in", ""))
+	if id == 0 || (inVal != "0" && inVal != "1") {
+		respFail(c, errCodeParam, "参数错误")
+		return
+	}
+	if err := new(User).SetDarkRoomAdmin(id, inVal == "1"); err != nil {
+		respFail(c, errCodeServer, err.Error())
+		return
+	}
+	respOK(c, gin.H{"inDarkRoom": inVal == "1"})
+}
+
 /**
  * UserRole 管理员调整用户角色(member/admin)。
  */

@@ -7,19 +7,48 @@ import (
 	"gorm.io/gorm"
 )
 
+// DarkRoomSelfDuration 社员自助进入小黑屋后的自动退出时长
+const DarkRoomSelfDuration = 12 * time.Hour
+
 // User 用户 / 社团成员。Role: admin(管理员) | member(普通成员)
 type User struct {
-	Id              int       `gorm:"primaryKey" json:"id"`
-	AccountEmail    string    `gorm:"column:accountEmail" json:"accountEmail"`
-	AccountPassword string    `gorm:"column:accountPassword" json:"-"`
-	NickName        string    `gorm:"column:nickName" json:"nickName"`
-	Role            string    `gorm:"column:role;size:16;default:member" json:"role"`
-	CreateTime      time.Time `gorm:"column:createTime" json:"createTime"`
-	UpdateTime      time.Time `gorm:"column:updateTime" json:"-"`
-	LastLogin       time.Time `gorm:"column:lastLogin" json:"-"`
-	HeadImageUri    string    `gorm:"column:headImageUri" json:"headImageUri"`
-	Tagline         string    `gorm:"column:tagline;size:200" json:"tagline"`
-	EmailVerify     int8      `gorm:"column:emailVerify" json:"-"`
+	Id              int        `gorm:"primaryKey" json:"id"`
+	AccountEmail    string     `gorm:"column:accountEmail" json:"accountEmail"`
+	AccountPassword string     `gorm:"column:accountPassword" json:"-"`
+	NickName        string     `gorm:"column:nickName" json:"nickName"`
+	Role            string     `gorm:"column:role;size:16;default:member" json:"role"`
+	InDarkRoom      int8       `gorm:"column:inDarkRoom;default:0" json:"inDarkRoom"`
+	DarkRoomUntil   *time.Time `gorm:"column:darkRoomUntil" json:"darkRoomUntil,omitempty"`
+	DarkRoomActive  bool       `gorm:"-" json:"darkRoomActive"`
+	CreateTime      time.Time  `gorm:"column:createTime" json:"createTime"`
+	UpdateTime      time.Time  `gorm:"column:updateTime" json:"-"`
+	LastLogin       time.Time  `gorm:"column:lastLogin" json:"-"`
+	HeadImageUri    string     `gorm:"column:headImageUri" json:"headImageUri"`
+	Tagline         string     `gorm:"column:tagline;size:200" json:"tagline"`
+	EmailVerify     int8       `gorm:"column:emailVerify" json:"-"`
+}
+
+// IsInDarkRoom 判断用户当前是否拥有小黑屋权限:
+// - 管理员始终可查看和管理小黑屋
+// - 被管理员拉入(inDarkRoom==1)的用户常驻小黑屋,直到管理员移出
+// - 自助进入的用户在 darkRoomUntil 到期前有效(12 小时后自动退出)
+func (u User) IsInDarkRoom() bool {
+	if u.Role == "admin" {
+		return true
+	}
+	if u.InDarkRoom == 1 {
+		return true
+	}
+	if u.DarkRoomUntil != nil && time.Now().Before(*u.DarkRoomUntil) {
+		return true
+	}
+	return false
+}
+
+// FillDarkRoom 填充派生字段 darkRoomActive。
+func (u User) FillDarkRoom() User {
+	u.DarkRoomActive = u.IsInDarkRoom()
+	return u
 }
 
 // MemberCard 成员墙展示用的安全字段(不含邮箱/密码)
@@ -87,8 +116,39 @@ func (model User) GetUserList() (rows []User, err error) {
 	err = ConnInstance.Model(&model).Order("id ASC").Find(&rows).Error
 	if err != nil {
 		Logf("get user list err", "%v", err)
+		return
+	}
+	for i := range rows {
+		rows[i] = rows[i].FillDarkRoom()
 	}
 	return
+}
+
+// SetDarkRoomAdmin 管理员将用户拉入或移出小黑屋(移出时一并清除自助倒计时)。
+func (model User) SetDarkRoomAdmin(id int, in bool) error {
+	updates := map[string]interface{}{
+		"updateTime": time.Now(),
+	}
+	if in {
+		updates["inDarkRoom"] = 1
+	} else {
+		updates["inDarkRoom"] = 0
+		updates["darkRoomUntil"] = nil
+	}
+	return ConnInstance.Model(&model).Where("id = ?", id).Updates(updates).Error
+}
+
+// EnterDarkRoomSelf 社员自助进入小黑屋,12 小时后自动退出。
+func (model User) EnterDarkRoomSelf(id int) (*time.Time, error) {
+	until := time.Now().Add(DarkRoomSelfDuration)
+	err := ConnInstance.Model(&model).Where("id = ?", id).Updates(map[string]interface{}{
+		"darkRoomUntil": &until,
+		"updateTime":    time.Now(),
+	}).Error
+	if err != nil {
+		return nil, err
+	}
+	return &until, nil
 }
 
 // UpdateLastLogin 记录最近登录时间
@@ -152,6 +212,15 @@ func (model User) GetMemberCards() (rows []MemberCard, err error) {
 		Scan(&rows).Error
 	if err != nil {
 		Logf("get member cards err", "%v", err)
+	}
+	return
+}
+
+// GetUsersByRole 按角色获取用户列表(如通知所有管理员时使用)
+func (model User) GetUsersByRole(role string) (rows []User, err error) {
+	err = ConnInstance.Model(&User{}).Where("role = ?", role).Order("id ASC").Find(&rows).Error
+	if err != nil {
+		Logf("get users by role err", "%v", err)
 	}
 	return
 }

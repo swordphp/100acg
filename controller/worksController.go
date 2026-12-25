@@ -2,11 +2,14 @@ package controller
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	lib "happyblog/library"
 	. "happyblog/models"
 )
 
@@ -22,11 +25,15 @@ func validHttpURL(raw string) bool {
 	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != ""
 }
 
-// scrubWorkAuthor 清除作品公开返回中作者信息的隐私字段
+// scrubWorkAuthor 清除作品公开返回中作者与担保人信息的隐私字段
 func scrubWorkAuthor(w Work) Work {
 	if w.AuthorInfo != nil {
 		w.AuthorInfo.AccountEmail = ""
 		w.AuthorInfo.Role = ""
+	}
+	if w.GuarantorInfo != nil {
+		w.GuarantorInfo.AccountEmail = ""
+		w.GuarantorInfo.Role = ""
 	}
 	return w
 }
@@ -36,6 +43,53 @@ func scrubWorkAuthors(rows []Work) []Work {
 		rows[i] = scrubWorkAuthor(rows[i])
 	}
 	return rows
+}
+
+// collectWorkReviewRecipients 按规则收集待审核/催审核邮件收件人(去重):
+// - 无担保人:所有管理员
+// - 有担保人:担保人 + 所有管理员
+func collectWorkReviewRecipients(guarantor *User) []string {
+	seen := map[string]struct{}{}
+	recipients := make([]string, 0, 4)
+	add := func(email string) {
+		e := strings.ToLower(strings.TrimSpace(email))
+		if e == "" {
+			return
+		}
+		if _, ok := seen[e]; ok {
+			return
+		}
+		seen[e] = struct{}{}
+		recipients = append(recipients, e)
+	}
+	if guarantor != nil {
+		add(guarantor.AccountEmail)
+	}
+	if admins, err := new(User).GetUsersByRole("admin"); err == nil {
+		for _, a := range admins {
+			add(a.AccountEmail)
+		}
+	}
+	return recipients
+}
+
+// sendWorkReviewEmailsAsync 异步给收件人发送待审核/催审核邮件。
+func sendWorkReviewEmailsAsync(conf map[string]string, recipients []string, workTitle, authorName, guarantorName, siteURL string, isRemind bool) {
+	if len(recipients) == 0 || !lib.SMTPConfigured(conf) {
+		return
+	}
+	// 复制一份配置 map,避免并发读写
+	cfg := make(map[string]string, len(conf))
+	for k, v := range conf {
+		cfg[k] = v
+	}
+	go func() {
+		for _, to := range recipients {
+			if err := lib.SendWorkReviewNotify(cfg, to, workTitle, authorName, guarantorName, siteURL, isRemind); err != nil {
+				lib.Logf("send work review notify err", "%v", fmt.Sprintf("to=%s work=%s remind=%v err=%v", to, workTitle, isRemind, err))
+			}
+		}
+	}()
 }
 
 /**
@@ -168,6 +222,25 @@ func (ctrl MemberController) SaveWork(c *gin.Context) {
 		return
 	}
 
+	guarantorId, _ := strconv.Atoi(c.DefaultPostForm("guarantorId", "0"))
+	selfApprove := strings.TrimSpace(c.DefaultPostForm("selfApprove", "0")) == "1"
+	var guarantorUser *User
+	if guarantorId > 0 {
+		gu, gerr := new(User).GetUserById(guarantorId)
+		if gerr != nil || gu.Id == 0 {
+			respFail(c, errCodeParam, "所选担保人不存在")
+			return
+		}
+		guarantorUser = &gu
+	} else {
+		guarantorId = 0
+	}
+	if selfApprove {
+		// 自审自担保必须将担保人设为作者本人
+		guarantorId = u.Id
+		guarantorUser = &u
+	}
+
 	row := Work{
 		Title:       articleTitle,
 		Type:        rawType,
@@ -175,6 +248,7 @@ func (ctrl MemberController) SaveWork(c *gin.Context) {
 		Cover:       cover,
 		AudioUrl:    strings.TrimSpace(c.PostForm("audioUrl")),
 		VideoUrl:    strings.TrimSpace(c.PostForm("videoUrl")),
+		GuarantorId: guarantorId,
 	}
 
 	switch rawType {
@@ -214,6 +288,19 @@ func (ctrl MemberController) SaveWork(c *gin.Context) {
 		row.VideoUrl = ""
 	}
 
+	authorName := strings.TrimSpace(u.NickName)
+	if authorName == "" {
+		authorName = "社员"
+	}
+	guarantorName := ""
+	if guarantorUser != nil {
+		guarantorName = strings.TrimSpace(guarantorUser.NickName)
+		if guarantorName == "" {
+			guarantorName = "社员"
+		}
+	}
+	siteURL := strings.TrimSpace(webConf["siteurl"])
+
 	if workId > 0 {
 		existing, err := new(Work).GetWorkInfo(workId)
 		if err != nil || existing.Id == 0 || existing.AuthorId != u.Id {
@@ -222,17 +309,139 @@ func (ctrl MemberController) SaveWork(c *gin.Context) {
 		}
 		row.Id = workId
 		new(Work).UpdateWork(row)
-		respOK(c, gin.H{"workId": workId, "status": WorkStatusPending})
+		if selfApprove {
+			new(Work).GuaranteeReviewWork(workId, WorkStatusApproved, "社员自审担保发布", u.Id)
+			respOK(c, gin.H{"workId": workId, "status": WorkStatusApproved, "guarantorId": u.Id})
+			return
+		}
+		sendWorkReviewEmailsAsync(webConf, collectWorkReviewRecipients(guarantorUser), row.Title, authorName, guarantorName, siteURL, false)
+		respOK(c, gin.H{"workId": workId, "status": WorkStatusPending, "guarantorId": guarantorId})
 		return
 	}
 
 	row.AuthorId = u.Id
+	if selfApprove {
+		row.Status = WorkStatusApproved
+		row.ReviewerId = u.Id
+		row.ReviewNote = "社员自审担保发布"
+	}
 	newWorkId := new(Work).CreateWork(row)
 	if newWorkId == 0 {
 		respFail(c, errCodeServer, "投稿失败,请稍后再试")
 		return
 	}
-	respOK(c, gin.H{"workId": newWorkId, "status": WorkStatusPending})
+	if selfApprove {
+		respOK(c, gin.H{"workId": newWorkId, "status": WorkStatusApproved, "guarantorId": u.Id})
+		return
+	}
+	sendWorkReviewEmailsAsync(webConf, collectWorkReviewRecipients(guarantorUser), row.Title, authorName, guarantorName, siteURL, false)
+	respOK(c, gin.H{"workId": newWorkId, "status": WorkStatusPending, "guarantorId": guarantorId})
+}
+
+/**
+ * GuaranteeWorks 列出指定由当前社员担任担保人且待审核的作品。
+ */
+func (ctrl MemberController) GuaranteeWorks(c *gin.Context) {
+	u := ctrl.GetCacheUinfo(c)
+	rows, err := new(Work).GetGuaranteeWorks(u.Id)
+	if err != nil {
+		respFail(c, errCodeServer, "get guarantee works error")
+		return
+	}
+	respOK(c, scrubWorkAuthors(rows))
+}
+
+/**
+ * GuaranteeReview 社员担保审核作品(含作者本人自审自担保、指定担保人审核、管理员兜底)。
+ */
+func (ctrl MemberController) GuaranteeReview(c *gin.Context) {
+	u := ctrl.GetCacheUinfo(c)
+	workId, _ := strconv.Atoi(c.DefaultPostForm("id", "0"))
+	status := strings.ToLower(strings.TrimSpace(c.DefaultPostForm("status", "")))
+	note := strings.TrimSpace(c.DefaultPostForm("note", ""))
+	if status != WorkStatusApproved && status != WorkStatusRejected {
+		respFail(c, errCodeParam, "审核状态不正确")
+		return
+	}
+	if status == WorkStatusRejected && note == "" {
+		respFail(c, errCodeParam, "请填写不通过的原因")
+		return
+	}
+	if len([]rune(note)) > 500 {
+		respFail(c, errCodeParam, "审核意见不能超过 500 字")
+		return
+	}
+	row, err := new(Work).GetWorkInfo(workId)
+	if err != nil || row.Id == 0 {
+		respFail(c, errCodeNotFound, "作品不存在")
+		return
+	}
+	allowed := row.AuthorId == u.Id || row.GuarantorId == u.Id || u.Role == "admin"
+	if !allowed {
+		respFail(c, errCodeParam, "你不是该作品的作者、指定担保人或管理员")
+		return
+	}
+	if row.AuthorId == u.Id && status == WorkStatusApproved && note == "" {
+		note = "社员自审担保发布"
+	}
+	respOK(c, gin.H{"affectRows": new(Work).GuaranteeReviewWork(workId, status, note, u.Id)})
+}
+
+/**
+ * RemindWork 作者手动催审核(超过 12 小时未审核且距离上次催审满 12 小时)。
+ * 无担保人 -> 发给所有管理员；有担保人 -> 发给担保人 + 所有管理员。
+ */
+func (ctrl MemberController) RemindWork(c *gin.Context) {
+	u := ctrl.GetCacheUinfo(c)
+	workId, _ := strconv.Atoi(c.DefaultPostForm("id", "0"))
+	row, err := new(Work).GetWorkInfo(workId)
+	if err != nil || row.Id == 0 || row.AuthorId != u.Id {
+		respFail(c, errCodeNotFound, "作品不存在")
+		return
+	}
+	if row.Status != WorkStatusPending {
+		respFail(c, errCodeParam, "只有待审核的作品可以催审核")
+		return
+	}
+	if !row.CanRemind {
+		msg := "提交未满 12 小时，暂不可催审核"
+		if row.RemindAvailableAt != nil {
+			msg = fmt.Sprintf("暂不可催审核，请于 %s 后再试", row.RemindAvailableAt.Format("2006-01-02 15:04"))
+		}
+		respFail(c, errCodeParam, msg)
+		return
+	}
+	if !lib.SMTPConfigured(webConf) {
+		respFail(c, errCodeServer, "邮件服务未配置，请联系管理员")
+		return
+	}
+
+	var guarantor *User
+	guarantorName := ""
+	if row.GuarantorId > 0 {
+		if gu, gerr := new(User).GetUserById(row.GuarantorId); gerr == nil && gu.Id > 0 {
+			guarantor = &gu
+			guarantorName = strings.TrimSpace(gu.NickName)
+			if guarantorName == "" {
+				guarantorName = "社员"
+			}
+		}
+	}
+	recipients := collectWorkReviewRecipients(guarantor)
+	if len(recipients) == 0 {
+		respFail(c, errCodeServer, "没有找到可通知的担保人或管理员邮箱")
+		return
+	}
+
+	now := time.Now()
+	new(Work).TouchWorkRemind(workId, now)
+	authorName := strings.TrimSpace(u.NickName)
+	if authorName == "" {
+		authorName = "社员"
+	}
+	siteURL := strings.TrimSpace(webConf["siteurl"])
+	sendWorkReviewEmailsAsync(webConf, recipients, row.Title, authorName, guarantorName, siteURL, true)
+	respOK(c, gin.H{"reminded": true, "sentCount": len(recipients), "lastRemindAt": now})
 }
 
 /**
@@ -357,4 +566,84 @@ func (ctrl AdminApiController) WorkRemove(c *gin.Context) {
 		return
 	}
 	respOK(c, gin.H{"affectRows": new(Work).RemoveWork(workId)})
+}
+
+// freshMember 总是从数据库读取最新用户信息,避免小黑屋状态因 session 缓存滞后。
+func (ctrl MemberController) freshMember(c *gin.Context) User {
+	u := ctrl.GetCacheUinfo(c)
+	if u.Id == 0 {
+		return User{}
+	}
+	if fresh, err := new(User).GetUserById(u.Id); err == nil && fresh.Id != 0 {
+		return fresh.FillDarkRoom()
+	}
+	return u.FillDarkRoom()
+}
+
+// DarkRoomStatus 返回当前登录社员的小黑屋状态。
+func (ctrl MemberController) DarkRoomStatus(c *gin.Context) {
+	u := ctrl.freshMember(c)
+	respOK(c, gin.H{
+		"active":        u.IsInDarkRoom(),
+		"adminForced":   u.InDarkRoom == 1,
+		"isAdmin":       u.Role == "admin",
+		"darkRoomUntil": u.DarkRoomUntil,
+	})
+}
+
+// DarkRoomEnter 社员自助进入小黑屋,12 小时后自动退出。
+func (ctrl MemberController) DarkRoomEnter(c *gin.Context) {
+	u := ctrl.freshMember(c)
+	until, err := new(User).EnterDarkRoomSelf(u.Id)
+	if err != nil {
+		respFail(c, errCodeServer, "进入失败,请稍后再试")
+		return
+	}
+	respOK(c, gin.H{
+		"active":        true,
+		"adminForced":   u.InDarkRoom == 1,
+		"isAdmin":       u.Role == "admin",
+		"darkRoomUntil": until,
+	})
+}
+
+// DarkRoomWorks 小黑屋作品列表(仅小黑屋成员与管理员可见;普通成员返回 404 隐藏存在性)。
+func (ctrl MemberController) DarkRoomWorks(c *gin.Context) {
+	u := ctrl.freshMember(c)
+	if !u.IsInDarkRoom() {
+		respFail(c, errCodeNotFound, "not found")
+		return
+	}
+	page, _ := strconv.Atoi(c.Param("page"))
+	if page < 1 {
+		page = 1
+	}
+	rows, err := new(Work).GetDarkRoomWorksPage(page, worksPerPage)
+	if err != nil {
+		respFail(c, errCodeServer, "get works error")
+		return
+	}
+	total, _ := new(Work).GetDarkRoomWorksTotal()
+	respOK(c, gin.H{
+		"list":     rows,
+		"total":    total,
+		"page":     page,
+		"pageSize": worksPerPage,
+	})
+}
+
+// DarkRoomWorkInfo 小黑屋作品详情(匿名脱敏;普通成员返回 404 隐藏存在性)。
+func (ctrl MemberController) DarkRoomWorkInfo(c *gin.Context) {
+	u := ctrl.freshMember(c)
+	if !u.IsInDarkRoom() {
+		respFail(c, errCodeNotFound, "not found")
+		return
+	}
+	workId, _ := strconv.Atoi(c.Param("id"))
+	row, err := new(Work).GetDarkRoomWorkInfo(workId)
+	if err != nil || row.Id == 0 {
+		respFail(c, errCodeNotFound, "not found")
+		return
+	}
+	respOK(c, row)
 }

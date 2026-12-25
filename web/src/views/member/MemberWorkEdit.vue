@@ -3,15 +3,18 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import api from '@/api'
+import { useAuthStore } from '@/stores/auth'
 import { uploadImage, uploadAudio } from '@/utils/qiniu'
 
 const props = defineProps({ id: { type: [String, Number], default: 0 } })
 const router = useRouter()
 const { t } = useI18n()
+const auth = useAuthStore()
 
 const isEdit = computed(() => Number(props.id) > 0)
 const loading = ref(false)
 const saving = ref(false)
+const members = ref([])
 const audioUploading = ref(false)
 const audioProgress = ref(0)
 const imageUploading = ref(false)
@@ -27,8 +30,12 @@ const f = reactive({
   audioUrl: '',
   videoUrl: '',
   images: [],
+  guarantorId: 0,
   status: '',
 })
+
+const myId = computed(() => (auth.user && auth.user.id) || 0)
+const otherMembers = computed(() => members.value.filter((m) => m.id !== myId.value))
 
 const TYPES = [
   { value: 'audio', key: 'work.typeAudio', icon: '🎵' },
@@ -41,6 +48,11 @@ function coverPreview() {
 }
 
 async function load() {
+  try {
+    members.value = (await api.pubMembers()) || []
+  } catch (e) {
+    members.value = []
+  }
   if (!isEdit.value) return
   loading.value = true
   try {
@@ -54,6 +66,7 @@ async function load() {
     f.audioUrl = w.audioUrl || ''
     f.videoUrl = w.videoUrl || ''
     f.images = Array.isArray(w.images) ? [...w.images] : []
+    f.guarantorId = w.guarantorId || 0
     f.status = w.status || 'pending'
   } catch (e) {
     msg.value = e.message || t('common.loadFailed')
@@ -116,12 +129,13 @@ function removeImage(i) {
   f.images.splice(i, 1)
 }
 
-async function save() {
+async function save(selfApprove = false) {
   msg.value = ''
   if (!f.title.trim()) { msg.value = t('work.needTitle'); return }
   if (f.type === 'audio' && !f.audioUrl) { msg.value = t('work.needAudio'); return }
   if (f.type === 'video' && !f.videoUrl.trim()) { msg.value = t('work.needVideo'); return }
   if (f.type === 'images' && !f.images.length) { msg.value = t('work.needImages'); return }
+  const gid = selfApprove ? myId.value : Number(f.guarantorId || 0)
   saving.value = true
   try {
     await api.memberWorkSave({
@@ -133,8 +147,16 @@ async function save() {
       audioUrl: f.type === 'audio' ? f.audioUrl : '',
       videoUrl: f.type === 'video' ? f.videoUrl.trim() : '',
       images: JSON.stringify(f.type === 'images' ? f.images : []),
+      guarantorId: gid,
+      selfApprove: selfApprove ? '1' : '0',
     })
-    alert(t('work.saved'))
+    if (selfApprove) {
+      alert(t('work.savedSelf'))
+    } else if (gid > 0) {
+      alert(t('work.savedGuarantor'))
+    } else {
+      alert(t('work.savedAdmin'))
+    }
     router.push({ name: 'member-works' })
   } catch (e) {
     msg.value = e.message || t('common.saveFailed')
@@ -227,11 +249,24 @@ onMounted(load)
         <img v-if="coverPreview()" :src="coverPreview()" alt="" class="cover-preview" />
       </div>
 
+      <div class="field">
+        <label>{{ $t('work.guarantor') }}</label>
+        <select v-model.number="f.guarantorId" class="input">
+          <option :value="0">{{ $t('work.guarantorNone') }}</option>
+          <option v-if="myId > 0" :value="myId">{{ $t('work.guarantorSelf') }}</option>
+          <option v-for="m in otherMembers" :key="m.id" :value="m.id">{{ m.nickName || ('#' + m.id) }}</option>
+        </select>
+        <span class="muted">{{ $t('work.guarantorHint') }}</span>
+      </div>
+
       <p v-if="msg" class="error-text">{{ msg }}</p>
 
       <div class="actions">
-        <button class="btn primary" :disabled="saving" @click="save">
-          {{ saving ? $t('common.loading') : $t('work.save') }}
+        <button class="btn primary" :disabled="saving" @click="save(myId > 0 && Number(f.guarantorId) === myId)">
+          {{ saving ? $t('common.loading') : (myId > 0 && Number(f.guarantorId) === myId ? $t('work.selfApproveBtn') : $t('work.save')) }}
+        </button>
+        <button v-if="myId > 0 && Number(f.guarantorId) !== myId" type="button" class="btn" :disabled="saving" @click="save(true)">
+          {{ $t('work.selfApproveBtn') }}
         </button>
       </div>
       </template>
@@ -263,6 +298,6 @@ onMounted(load)
 }
 .cover-preview { margin-top: 10px; width: 160px; height: 120px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
 .error-text { color: #d9534f; font-size: 13px; margin: 4px 0 12px; }
-.actions { margin-top: 6px; }
+.actions { margin-top: 6px; display: flex; gap: 10px; flex-wrap: wrap; }
 .muted { color: var(--muted); font-size: 13px; }
 </style>
