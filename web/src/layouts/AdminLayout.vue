@@ -91,6 +91,15 @@ async function onLogout() {
 <style scoped>
 .admin-root {
   min-height: 100vh;
+  color: #2d2340;
+  --fg: #2d2340;
+  --fg-soft: #4c3f68;
+  --muted: #766894;
+  --link: #7c3aed;
+  --card: #ffffff;
+  --card-solid: #ffffff;
+  --border: rgba(139, 92, 246, 0.16);
+  --border-strong: rgba(139, 92, 246, 0.28);
   background:
     radial-gradient(circle at 12% 10%, rgba(244, 114, 182, 0.12), transparent 36%),
     radial-gradient(circle at 88% 12%, rgba(167, 139, 250, 0.16), transparent 38%),
@@ -99,6 +108,18 @@ async function onLogout() {
   --admin-accent: var(--festival-accent, #8b5cf6);
   --el-color-primary: var(--admin-accent);
   --el-border-radius-base: 10px;
+  --el-text-color-primary: #2d2340;
+  --el-text-color-regular: #3f3356;
+  --el-text-color-secondary: #6f628a;
+  --el-text-color-placeholder: #9a8fb5;
+  --el-bg-color: #ffffff;
+  --el-bg-color-overlay: #ffffff;
+  --el-fill-color-blank: #ffffff;
+  --el-fill-color-light: #f6f1ff;
+  --el-fill-color-lighter: #faf7ff;
+  --el-border-color: rgba(139, 92, 246, 0.18);
+  --el-border-color-light: rgba(139, 92, 246, 0.14);
+  --el-border-color-lighter: rgba(139, 92, 246, 0.10);
 }
 
 .admin-aside {
@@ -246,23 +267,59 @@ async function onLogout() {
 .admin-main :deep(.el-table) {
   border-radius: 16px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.9);
+  background: #ffffff;
+  color: #2d2340;
   box-shadow: 0 8px 24px rgba(139, 92, 246, 0.06);
-  --el-table-border-color: rgba(139, 92, 246, 0.1);
-  --el-table-header-bg-color: #f6f1ff;
-  --el-table-header-text-color: #5b4386;
+  --el-table-bg-color: #ffffff;
+  --el-table-tr-bg-color: #ffffff;
+  --el-table-text-color: #2d2340;
+  --el-table-border-color: rgba(139, 92, 246, 0.12);
+  --el-table-header-bg-color: #f3ecff;
+  --el-table-header-text-color: #3f2d63;
   --el-table-row-hover-bg-color: #fdf2f8;
+  --el-table-striped-bg-color: #faf7ff;
 }
 .admin-main :deep(.el-table th.el-table__cell) {
-  font-weight: 600;
+  font-weight: 700;
+  color: #3f2d63;
+  background-color: #f3ecff !important;
+}
+.admin-main :deep(.el-table td.el-table__cell) {
+  color: #2d2340;
+}
+.admin-main :deep(.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell) {
+  background-color: #faf7ff;
+}
+.admin-main :deep(.el-table__body tr:hover > td.el-table__cell) {
+  background-color: #fdf2f8 !important;
+}
+.admin-main :deep(.el-table .el-button.is-link:not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info)) {
+  color: #6d28d9;
+}
+.admin-main :deep(.el-table__empty-text),
+.admin-main :deep(.el-pagination),
+.admin-main :deep(.el-form-item__label),
+.admin-main :deep(.el-dialog__title),
+.admin-main :deep(.el-dialog__body) {
+  color: #2d2340;
+}
+.admin-main :deep(.el-radio-button__inner) {
+  color: #4c3f68;
+  background: #ffffff;
+}
+.admin-main :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
+  color: #ffffff;
+  background: var(--admin-accent);
+  border-color: var(--admin-accent);
 }
 .admin-main :deep(.page-title) {
-  color: #463566;
+  color: #3f2d63;
   font-weight: 700;
 }
 .admin-main :deep(.el-button--primary) {
   background: linear-gradient(90deg, var(--admin-accent) 0%, #ec4899 100%);
   border: none;
+  color: #ffffff;
 }
 .admin-main :deep(.el-tag) {
   border-radius: 999px;
