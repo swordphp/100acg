@@ -316,10 +316,31 @@ async function onLogout() {
   color: #3f2d63;
   font-weight: 700;
 }
-.admin-main :deep(.el-button--primary) {
+.admin-main :deep(.el-button--primary:not(.is-link):not(.is-text):not(.is-plain)) {
   background: linear-gradient(90deg, var(--admin-accent) 0%, #ec4899 100%);
   border: none;
   color: #ffffff;
+}
+.admin-main :deep(.el-button--primary.is-link),
+.admin-main :deep(.el-button--primary.is-text) {
+  background: transparent;
+  border: none;
+  color: #6d28d9;
+}
+.admin-main :deep(.el-button--primary.is-link:hover),
+.admin-main :deep(.el-button--primary.is-text:hover) {
+  background: transparent;
+  color: #a21caf;
+}
+.admin-main :deep(.el-button--primary.is-plain) {
+  background: rgba(139, 92, 246, 0.08);
+  border-color: rgba(139, 92, 246, 0.35);
+  color: #6d28d9;
+}
+.admin-main :deep(.el-button--primary.is-plain:hover) {
+  background: rgba(139, 92, 246, 0.16);
+  border-color: rgba(139, 92, 246, 0.55);
+  color: #5b21b6;
 }
 .admin-main :deep(.el-tag) {
   border-radius: 999px;
