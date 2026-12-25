@@ -40,16 +40,23 @@ function reopenDecor() {
   }
 }
 
-// 主题色微调：通过 CSS 变量给全站叠加轻微节日氛围
+// 主题色微调：通过 CSS 变量给全站叠加轻微节日氛围，并广播给 WaveDivider 等组件
 watch([festival, closed], ([f, isClosed]) => {
   const root = document.documentElement
   if (f && !isClosed) {
     root.setAttribute('data-festival', f.id)
     root.style.setProperty('--festival-accent', f.accent)
+    root.style.setProperty('--festival-wave-1', f.waveColor || f.accent)
+    root.style.setProperty('--festival-wave-2', f.waveColor2 || f.accent)
   } else {
     root.removeAttribute('data-festival')
     root.style.removeProperty('--festival-accent')
+    root.style.removeProperty('--festival-wave-1')
+    root.style.removeProperty('--festival-wave-2')
   }
+  window.dispatchEvent(new CustomEvent('100acg:festival-toggle', {
+    detail: { festival: f && !isClosed ? f : null },
+  }))
 }, { immediate: true })
 
 // 生成稳定且分布均匀的粒子列表
